@@ -23,8 +23,9 @@ void event_set_verbose(int verbose);
 
 /**
  * 판정 출력
- * BLOCK, REVIEW: 요약 줄 + 상세 필드 (exe, user, cmdline, 부모, cwd, 근거, 사유)
- * ALLOW: "LLM 0.94 benign_service" 형식 한 줄 (verbose면 상세 블록)
+ * BLOCK, REVIEW: 요약 줄 + 상세 필드
+ *   (exe, user, cmdline, 부모, cwd, 근거, 사유)
+ * ALLOW: "LLM conf=0.94 type=benign_service" 형식 한 줄 (verbose면 상세 블록)
  * cmdline은 마스킹 후 출력
  */
 void event_judgement(const struct eg_conn *c, const struct eg_proc_info *pi,
