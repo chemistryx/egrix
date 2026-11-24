@@ -59,6 +59,20 @@ int is_shell_on_socket(pid_t pid)
     return 0;
 }
 
+int is_reverse_shell(pid_t pid, unsigned long conn_inode)
+{
+    int shell = is_shell_on_socket(pid);
+    if (shell != 1)
+        return shell;
+
+    // stdio 소켓과 해당 TCP 연결의 일치 여부 확인
+    if (procfs_fd_socket_inode(pid, 0) != conn_inode)
+        return 0;
+    if (procfs_fd_socket_inode(pid, 1) != conn_inode)
+        return 0;
+    return 1;
+}
+
 
 static void read_exe(pid_t pid, struct eg_proc_info *out)
 {

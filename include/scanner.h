@@ -118,6 +118,13 @@ int build_inode_map(struct eg_inode_map *out);
 // inode를 가진 최소 pid, 없으면 -1
 pid_t inode_map_find(const struct eg_inode_map *map, unsigned long inode);
 
+/**
+ * inode를 가진 모든 pid를 pids에 최대 max개 저장
+ * 반환값: 저장한 개수
+ */
+int inode_map_find_all(const struct eg_inode_map *map, unsigned long inode,
+                       pid_t *pids, int max);
+
 // proc_info.c
 
 // 프로세스 종료 시 -1, exe/cwd 권한 부족은 빈 문자열로 성공 처리
@@ -125,5 +132,11 @@ int get_proc_info(pid_t pid, struct eg_proc_info *out);
 
 // 셸(comm 또는 exe 이름)이고 fd 0, 1이 모두 소켓이면 1, 아니면 0, 실패 시 -1
 int is_shell_on_socket(pid_t pid);
+
+/**
+ * 셸이고 fd 0, 1이 모두 conn_inode 소켓이면 1, 아니면 0, 실패 시 -1
+ * 유닉스 소켓쌍 stdio를 가진 셸은 0
+ */
+int is_reverse_shell(pid_t pid, unsigned long conn_inode);
 
 #endif // EGRIX_SCANNER_H

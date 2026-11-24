@@ -8,6 +8,7 @@
 
 static void scan_pid_fds(pid_t pid, struct eg_inode_map *out);
 static int cmp_inode_entry(const void *a, const void *b);
+static int lower_bound(const struct eg_inode_map *map, unsigned long inode);
 
 
 int build_inode_map(struct eg_inode_map *out)
@@ -34,20 +35,24 @@ int build_inode_map(struct eg_inode_map *out)
 
 pid_t inode_map_find(const struct eg_inode_map *map, unsigned long inode)
 {
-    // lower bound: 같은 inode 중 최소 pid
-    int lo = 0;
-    int hi = map->n;
-    while (lo < hi) {
-        int mid = lo + (hi - lo) / 2;
-        if (map->entries[mid].inode < inode)
-            lo = mid + 1;
-        else
-            hi = mid;
-    }
+    int i = lower_bound(map, inode);
 
-    if (lo < map->n && map->entries[lo].inode == inode)
-        return map->entries[lo].pid;
+    if (i < map->n && map->entries[i].inode == inode)
+        return map->entries[i].pid;
     return -1;
+}
+
+int inode_map_find_all(const struct eg_inode_map *map, unsigned long inode,
+                       pid_t *pids, int max)
+{
+    int count = 0;
+
+    for (int i = lower_bound(map, inode); i < map->n; i++) {
+        if (map->entries[i].inode != inode || count >= max)
+            break;
+        pids[count++] = map->entries[i].pid;
+    }
+    return count;
 }
 
 
@@ -95,4 +100,20 @@ static int cmp_inode_entry(const void *a, const void *b)
     if (x->pid > y->pid)
         return 1;
     return 0;
+}
+
+// inode 이상인 첫 위치, 같은 inode 중 최소 pid 위치
+static int lower_bound(const struct eg_inode_map *map, unsigned long inode)
+{
+    int lo = 0;
+    int hi = map->n;
+
+    while (lo < hi) {
+        int mid = lo + (hi - lo) / 2;
+        if (map->entries[mid].inode < inode)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    return lo;
 }
