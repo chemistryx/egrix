@@ -12,11 +12,30 @@
 #include "tcp_table.h"
 
 #define EG_MAX_HOLDERS 64 // 소켓 하나를 공유하는 최대 pid 수
+#define EG_REASON_LEN 256
+#define EG_SOURCE_LEN 16
+#define EG_CATEGORY_LEN 32
+#define EG_SIGNALS_LEN 256
 
 enum eg_verdict {
     EG_VERDICT_ALLOW,
     EG_VERDICT_BLOCK,
+    EG_VERDICT_REVIEW, // 사람 확인 필요
     EG_VERDICT_PENDING, // LLM 판정 대기
+};
+
+/**
+ * 판정 상세 (이벤트 출력, 판정 캐시 저장용)
+ * 규칙 판정은 confidence 1.0, LLM 판정은 모델 응답 값
+ */
+struct eg_judgement {
+    enum eg_verdict verdict;
+    char source[EG_SOURCE_LEN]; // "rule", "LLM", "LLM(cached)"
+    double confidence;
+    int downgraded; // LLM block이 임계값 미만이라 REVIEW로 강등되면 1
+    char category[EG_CATEGORY_LEN]; // reverse_shell, c2, dropper 등
+    char signals[EG_SIGNALS_LEN]; // 판단 근거, ", " 구분
+    char reason[EG_REASON_LEN];
 };
 
 /**

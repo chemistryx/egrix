@@ -56,6 +56,8 @@ const char *eg_verdict_str(enum eg_verdict v)
         return "ALLOW";
     case EG_VERDICT_BLOCK:
         return "BLOCK";
+    case EG_VERDICT_REVIEW:
+        return "REVIEW";
     case EG_VERDICT_PENDING:
         return "PENDING";
     }
