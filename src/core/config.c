@@ -20,6 +20,7 @@ static int parse_ipv4(const char *value, char *out, size_t size);
 void config_defaults(struct eg_config *out)
 {
     memset(out, 0, sizeof(*out));
+    snprintf(out->pid_file, sizeof(out->pid_file), "%s", EG_DEFAULT_PID_FILE);
     snprintf(out->policy_file, sizeof(out->policy_file), "%s",
              EG_DEFAULT_POLICY_FILE);
     out->block_timeout = EG_DEFAULT_BLOCK_TIMEOUT;
@@ -74,6 +75,10 @@ static int parse_line(char *line, struct eg_config *out)
 static int apply_option(struct eg_config *out, const char *key,
                         const char *value)
 {
+    if (strcmp(key, "pid_file") == 0) {
+        snprintf(out->pid_file, sizeof(out->pid_file), "%s", value);
+        return 0;
+    }
     if (strcmp(key, "policy_file") == 0) {
         snprintf(out->policy_file, sizeof(out->policy_file), "%s", value);
         return 0;

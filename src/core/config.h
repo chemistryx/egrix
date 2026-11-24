@@ -17,6 +17,7 @@
 #define EG_DEFAULT_LLM_THRESHOLD 0.8
 #define EG_DEFAULT_WEB_ADDR "127.0.0.1"
 #define EG_DEFAULT_WEB_PORT 7749
+#define EG_DEFAULT_PID_FILE "/run/egrixd.pid"
 #define EG_MODEL_LEN 64
 #define EG_ADDR_LEN 16 // IPv4 문자열 최대 길이 + 1
 
@@ -27,6 +28,7 @@ enum eg_llm_api {
 };
 
 struct eg_config {
+    char pid_file[PATH_MAX]; // 중복 실행 방지 잠금 파일 (dry-run 제외)
     char policy_file[PATH_MAX];
     int block_timeout; // nft 차단 유지 시간 (초)
     int hold_pending; // LLM 판정 동안 프로세스 SIGSTOP 보류
@@ -34,7 +36,7 @@ struct eg_config {
     enum eg_llm_api llm_api;
     double llm_threshold; // LLM block 실행 최소 confidence
     char web_addr[EG_ADDR_LEN]; // 대시보드 수신 주소, 루프백 외에는 외부 노출
-    int web_port; // 대시보드 시작 포트, 사용 중이면 다음 포트 시도
+    int web_port; // 대시보드 포트, 사용 중이면 시작 실패
     enum eg_log_level log_level;
     char log_file[PATH_MAX]; // 로그 파일 경로, 비어 있으면 파일 기록 없음
     int syslog; // syslog 기록 여부
