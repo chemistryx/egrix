@@ -13,6 +13,7 @@
 
 #define EG_MAX_CONNS 4096
 #define EG_MAX_LISTEN 1024
+#define EG_MAX_INODES 16384
 
 // /proc/net/tcp st 값, <netinet/tcp.h> TCP_* 충돌 방지용 EG_ 접두사
 enum eg_tcp_state {
@@ -57,6 +58,18 @@ struct eg_conn_table {
     int truncated; // 용량 초과 시 1
 };
 
+struct eg_inode_entry {
+    unsigned long inode;
+    pid_t pid;
+};
+
+// (inode, pid) 오름차순 정렬 상태
+struct eg_inode_map {
+    struct eg_inode_entry entries[EG_MAX_INODES];
+    int n;
+    int truncated;
+};
+
 // tcp_table.c
 
 /**
@@ -75,5 +88,13 @@ int is_outbound(const struct eg_conn_table *table, const struct eg_conn *c);
  */
 const char *eg_fmt_endpoint(int family, const union eg_addr *a, uint16_t port,
                             char *buf, size_t len);
+
+// inode_map.c
+
+// /proc/<pid>/fd 전체 순회로 소켓 inode -> pid 맵 생성, 스캔당 1회 호출
+int build_inode_map(struct eg_inode_map *out);
+
+// inode를 가진 최소 pid, 없으면 -1
+pid_t inode_map_find(const struct eg_inode_map *map, unsigned long inode);
 
 #endif // EGRIX_SCANNER_H
