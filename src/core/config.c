@@ -16,6 +16,7 @@ static int parse_double(const char *value, double min, double max,
 static int parse_yes_no(const char *value, int *out);
 static int parse_llm_api(const char *value, enum eg_llm_api *out);
 static int parse_ipv4(const char *value, char *out, size_t size);
+static int copy_value(const char *value, char *out, size_t size);
 static void to_absolute(char *path, size_t size);
 
 
@@ -83,22 +84,16 @@ static int apply_option(struct eg_config *out, const char *key,
 {
     if (strcmp(key, "daemon") == 0)
         return parse_yes_no(value, &out->daemon);
-    if (strcmp(key, "pid_file") == 0) {
-        snprintf(out->pid_file, sizeof(out->pid_file), "%s", value);
-        return 0;
-    }
-    if (strcmp(key, "policy_file") == 0) {
-        snprintf(out->policy_file, sizeof(out->policy_file), "%s", value);
-        return 0;
-    }
+    if (strcmp(key, "pid_file") == 0)
+        return copy_value(value, out->pid_file, sizeof(out->pid_file));
+    if (strcmp(key, "policy_file") == 0)
+        return copy_value(value, out->policy_file, sizeof(out->policy_file));
     if (strcmp(key, "block_timeout") == 0)
         return parse_int(value, 1, 86400 * 30, &out->block_timeout);
     if (strcmp(key, "hold_pending") == 0)
         return parse_yes_no(value, &out->hold_pending);
-    if (strcmp(key, "llm_model") == 0) {
-        snprintf(out->llm_model, sizeof(out->llm_model), "%s", value);
-        return 0;
-    }
+    if (strcmp(key, "llm_model") == 0)
+        return copy_value(value, out->llm_model, sizeof(out->llm_model));
     if (strcmp(key, "llm_api") == 0)
         return parse_llm_api(value, &out->llm_api);
     if (strcmp(key, "llm_threshold") == 0)
@@ -111,10 +106,8 @@ static int apply_option(struct eg_config *out, const char *key,
         return log_parse_level(value, &out->log_level);
     if (strcmp(key, "syslog") == 0)
         return parse_yes_no(value, &out->syslog);
-    if (strcmp(key, "log_file") == 0) {
-        snprintf(out->log_file, sizeof(out->log_file), "%s", value);
-        return 0;
-    }
+    if (strcmp(key, "log_file") == 0)
+        return copy_value(value, out->log_file, sizeof(out->log_file));
     return -1; // 알 수 없는 키
 }
 
@@ -171,7 +164,17 @@ static int parse_ipv4(const char *value, char *out, size_t size)
     if (inet_pton(AF_INET, value, &addr) != 1)
         return -1;
 
-    snprintf(out, size, "%s", value);
+    return copy_value(value, out, size);
+}
+
+// 문자열 값 복사, out보다 길면 잘라서 넣지 않고 -1 (잘못된 값으로 처리)
+static int copy_value(const char *value, char *out, size_t size)
+{
+    size_t len = strlen(value);
+    if (len >= size)
+        return -1;
+
+    memcpy(out, value, len + 1);
     return 0;
 }
 
