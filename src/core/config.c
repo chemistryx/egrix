@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 static int parse_line(char *line, struct eg_config *out);
 static int apply_option(struct eg_config *out, const char *key,
@@ -15,6 +16,7 @@ static int parse_double(const char *value, double min, double max,
 static int parse_yes_no(const char *value, int *out);
 static int parse_llm_api(const char *value, enum eg_llm_api *out);
 static int parse_ipv4(const char *value, char *out, size_t size);
+static void to_absolute(char *path, size_t size);
 
 
 void config_defaults(struct eg_config *out)
@@ -49,6 +51,10 @@ int config_load(const char *path, struct eg_config *out)
     }
 
     fclose(fp);
+
+    to_absolute(out->pid_file, sizeof(out->pid_file));
+    to_absolute(out->policy_file, sizeof(out->policy_file));
+    to_absolute(out->log_file, sizeof(out->log_file));
     return 0;
 }
 
@@ -167,4 +173,25 @@ static int parse_ipv4(const char *value, char *out, size_t size)
 
     snprintf(out, size, "%s", value);
     return 0;
+}
+
+// 상대 경로를 현재 디렉터리 기준 절대 경로로 변환, 빈 값과 절대 경로는 유지
+static void to_absolute(char *path, size_t size)
+{
+    if (path[0] == '\0' || path[0] == '/')
+        return;
+
+    char cwd[PATH_MAX];
+    if (getcwd(cwd, sizeof(cwd)) == NULL)
+        return;
+
+    size_t cwd_len = strlen(cwd);
+    size_t path_len = strlen(path);
+    if (cwd_len + 1 + path_len >= size)
+        return; // 변환 결과가 버퍼보다 길면 원래 값 유지
+
+    // "conf/x" -> "<cwd>/conf/x"
+    memmove(path + cwd_len + 1, path, path_len + 1);
+    memcpy(path, cwd, cwd_len);
+    path[cwd_len] = '/';
 }

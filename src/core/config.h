@@ -2,6 +2,7 @@
  * 데몬 설정 파일 (기본 conf/egrixd.conf)
  * 형식: "<키> <값>", '#' 이후는 주석
  * 허용 규칙은 policy_file이 가리키는 정책 파일에 별도 작성
+ * 경로 값의 상대 경로는 읽을 때의 현재 디렉터리 기준 절대 경로로 변환
  */
 #ifndef EGRIX_CONFIG_H
 #define EGRIX_CONFIG_H
