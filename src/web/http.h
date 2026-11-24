@@ -1,6 +1,6 @@
 /**
  * HTTP 서버 공통 함수 (소켓 직접 구현, HTTP/1.1)
- * 요청마다 연결 종료 (keep-alive 미지원)
+ * 요청마다 연결 종료 (keep-alive 미지원), 요청 본문 미지원 (헤더까지만 읽음)
  */
 #ifndef EGRIX_HTTP_H
 #define EGRIX_HTTP_H
@@ -9,6 +9,16 @@
 #include <stdint.h>
 
 #define EG_HTTP_BACKLOG 16 // accept 대기열 길이
+#define EG_HTTP_MAX_REQUEST 8192 // 요청 줄 + 헤더 최대 크기
+#define EG_HTTP_RECV_TIMEOUT_SEC 2 // 요청을 끝까지 보내지 않는 클라이언트 대비
+#define EG_HTTP_METHOD_LEN 8
+#define EG_HTTP_PATH_LEN 256 // 경로와 쿼리 문자열을 합친 최대 길이
+
+struct eg_http_request {
+    char method[EG_HTTP_METHOD_LEN];
+    char path[EG_HTTP_PATH_LEN]; // "?" 앞부분, 경로 분기 기준
+    char query[EG_HTTP_PATH_LEN]; // "?" 뒷부분 (예: "since=120"), 없으면 ""
+};
 
 /**
  * addr:port에 TCP 수신 소켓 생성 (socket, bind, listen)
@@ -18,11 +28,36 @@
 int http_listen(const char *addr, uint16_t port);
 
 /**
+ * 헤더 끝(빈 줄)까지 요청을 읽고 요청 줄(메서드, 경로, 쿼리, 버전) 해석
+ * 반환값: 성공 0, 연결 끊김 또는 데이터 없이 시간 초과 -1,
+ *   형식 오류 400, 요청 도중 시간 초과 408, 경로 과다 414, 헤더 과다 431
+ * 데이터 없는 시간 초과는 브라우저의 미리 연결(preconnect)이므로 응답 불필요
+ */
+int http_read_request(int fd, struct eg_http_request *out);
+
+/**
  * 상태 줄, 헤더, 본문을 순서대로 전송
- * status_line 예: "200 OK", content_type 예: "text/plain"
+ * status 예: 200, content_type 예: "application/json"
  * 반환값: 성공 0, 실패 -1
  */
-int http_send(int fd, const char *status_line, const char *content_type,
+int http_send(int fd, int status, const char *content_type,
               const char *body, size_t body_len);
+
+/**
+ * http_send에 추가 헤더를 붙여 전송
+ * extra_header는 "Name: value\r\n" 형식, 없으면 NULL
+ */
+int http_send_headers(int fd, int status, const char *content_type,
+                      const char *extra_header, const char *body,
+                      size_t body_len);
+
+/**
+ * 오류 응답 전송, 본문은 상태 문구 (예: "404 Not Found")
+ * allow는 405 응답의 Allow 헤더 값, 그 외 NULL
+ */
+int http_send_error(int fd, int status, const char *allow);
+
+// 상태 코드의 문구 (예: 404 -> "Not Found")
+const char *http_status_text(int status);
 
 #endif // EGRIX_HTTP_H

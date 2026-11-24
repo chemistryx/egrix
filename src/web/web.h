@@ -1,6 +1,9 @@
 /**
  * 웹 대시보드 서버 스레드
  * 접속마다 요청 하나를 처리하고 연결 종료
+ * 경로: GET / (대시보드), GET /api/status (데몬 상태 JSON)
+ * /api/ 응답 형식: 성공 {"status": true, "data": {...}},
+ *   실패 {"status": false, "error": "Not Found"}
  */
 #ifndef EGRIX_WEB_H
 #define EGRIX_WEB_H
@@ -9,7 +12,6 @@
 
 #define EG_WEB_PORT_TRIES 10 // 시작 포트부터 시도할 포트 수
 #define EG_WEB_POLL_MS 500 // 종료 요청 확인 주기
-#define EG_WEB_MAX_REQUEST 8192
 
 /**
  * 수신 소켓 생성 후 웹 스레드 시작
