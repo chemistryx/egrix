@@ -1,4 +1,5 @@
 #include "core/monitor.h"
+#include "core/conn_state.h"
 #include "core/engine.h"
 #include "core/event.h"
 #include "core/logger.h"
@@ -10,8 +11,8 @@
 #include "scan/tcp_table.h"
 
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 #define EG_RECENT_BLOCKS 64
@@ -24,27 +25,27 @@ static int g_use_llm;
 static struct eg_conn_table g_table;
 static struct eg_inode_map g_imap;
 
-// 직전 스캔의 아웃바운드 inode (정렬), 새 연결 판별용
-static unsigned long g_seen[EG_MAX_CONNS];
-static int g_n_seen;
-static unsigned long g_current[EG_MAX_CONNS];
-static int g_n_current;
-
 // 최근 차단 요청한 inode, 대응 완료 전 같은 연결 중복 요청 방지
 static unsigned long g_recent_blocks[EG_RECENT_BLOCKS];
 static int g_recent_next;
 
 static void handle_conn(const struct eg_conn *c);
+static void carry_over(const struct eg_conn_entry *prev);
+static void refresh_pending(struct eg_conn_entry *e);
 static void block_reverse_shell(const struct eg_conn *c, pid_t shell_pid);
+static void judge_new(const struct eg_conn *c, const struct eg_proc_info *pi,
+                      struct eg_judgement *j);
 static void judge_with_llm(const struct eg_conn *c,
-                           const struct eg_proc_info *pi);
+                           const struct eg_proc_info *pi,
+                           struct eg_judgement *j);
 static void apply_cached(const struct eg_conn *c,
                          const struct eg_proc_info *pi,
                          struct eg_judgement *hit);
+static void set_judgement(struct eg_judgement *j, enum eg_verdict v,
+                          const char *source, const char *reason);
+static void record(const struct eg_conn *c, const struct eg_proc_info *pi,
+                   const struct eg_judgement *j, time_t first_seen);
 static int block_requested(unsigned long inode);
-static int is_seen(unsigned long inode);
-static void remember_current(void);
-static int cmp_ulong(const void *a, const void *b);
 
 
 void monitor_init(const struct eg_config *cfg, const struct eg_policy *policy,
@@ -65,16 +66,14 @@ void monitor_scan(void)
     if (build_inode_map(&g_imap) < 0)
         return;
 
-    g_n_current = 0;
+    // 이번 스캔의 연결 목록을 새로 작성해 웹 스레드에 공개
+    conn_state_begin();
     for (int i = 0; i < g_table.n_conns; i++) {
         const struct eg_conn *c = &g_table.conns[i];
-        if (!is_outbound(&g_table, c))
-            continue;
-
-        handle_conn(c);
-        g_current[g_n_current++] = c->inode;
+        if (is_outbound(&g_table, c))
+            handle_conn(c);
     }
-    remember_current();
+    conn_state_commit();
 }
 
 
@@ -87,8 +86,12 @@ static void handle_conn(const struct eg_conn *c)
         return;
     }
 
-    if (is_seen(c->inode))
+    // 직전 스캔에 있던 연결은 판정 유지
+    const struct eg_conn_entry *prev = conn_state_prev(c->inode);
+    if (prev != NULL) {
+        carry_over(prev);
         return;
+    }
 
     pid_t pid = inode_map_find(&g_imap, c->inode);
     if (pid < 0)
@@ -100,34 +103,53 @@ static void handle_conn(const struct eg_conn *c)
     if (get_proc_info(pid, &pi) < 0)
         return;
 
-    const char *reason;
-    enum eg_verdict v = detect_policy(g_policy, c, &pi, &reason);
-    if (v != EG_VERDICT_PENDING) {
-        event_brief(EG_LOG_DEBUG, eg_verdict_str(v), c, &pi, reason);
+    struct eg_judgement j;
+    judge_new(c, &pi, &j);
+    record(c, &pi, &j, time(NULL));
+}
+
+// 직전 판정을 이번 목록으로 복사, LLM 판정 대기 중이면 결과 도착 여부 확인
+static void carry_over(const struct eg_conn_entry *prev)
+{
+    struct eg_conn_entry e = *prev;
+    if (e.judgement.verdict == EG_VERDICT_PENDING)
+        refresh_pending(&e);
+    conn_state_add(&e);
+}
+
+// 워커가 판정 캐시에 저장한 LLM 결과로 PENDING 상태 갱신
+static void refresh_pending(struct eg_conn_entry *e)
+{
+    struct eg_cache_key key;
+    cache_key_make(&key, &e->conn, e->exe);
+
+    struct eg_judgement hit;
+    if (verdict_cache_lookup(&key, &hit) < 0)
         return;
-    }
-    judge_with_llm(c, &pi);
+    if (hit.verdict != EG_VERDICT_PENDING)
+        e->judgement = hit;
 }
 
 static void block_reverse_shell(const struct eg_conn *c, pid_t shell_pid)
 {
-    if (block_requested(c->inode))
-        return;
-
     struct eg_proc_info pi;
     if (get_proc_info(shell_pid, &pi) < 0)
         return;
 
     struct eg_judgement j;
-    memset(&j, 0, sizeof(j));
-    j.verdict = EG_VERDICT_BLOCK;
+    set_judgement(&j, EG_VERDICT_BLOCK, "rule",
+                  "Interactive shell I/O is redirected to a remote host.");
     j.confidence = 1.0;
-    snprintf(j.source, sizeof(j.source), "rule");
     snprintf(j.category, sizeof(j.category), "reverse_shell");
     snprintf(j.signals, sizeof(j.signals),
              "shell process, stdin/stdout bound to this TCP connection");
-    snprintf(j.reason, sizeof(j.reason),
-             "Interactive shell I/O is redirected to a remote host.");
+
+    const struct eg_conn_entry *prev = conn_state_prev(c->inode);
+    record(c, &pi, &j, prev ? prev->first_seen : time(NULL));
+
+    // 기록은 매 스캔, 출력과 차단 요청은 연결당 1회 (대응 완료 전 재검출 대비)
+    if (block_requested(c->inode))
+        return;
 
     event_judgement(c, &pi, &j);
     if (engine_submit_block(c, &pi, j.reason) < 0)
@@ -135,33 +157,50 @@ static void block_reverse_shell(const struct eg_conn *c, pid_t shell_pid)
                     "block queue full, request dropped");
 }
 
+// 새 연결 판정: 루프백, 허용 목록 이후 LLM 단계
+static void judge_new(const struct eg_conn *c, const struct eg_proc_info *pi,
+                      struct eg_judgement *j)
+{
+    const char *reason;
+    enum eg_verdict v = detect_policy(g_policy, c, pi, &reason);
+    if (v == EG_VERDICT_PENDING) {
+        judge_with_llm(c, pi, j);
+        return;
+    }
+
+    set_judgement(j, v, "rule", reason);
+    event_brief(EG_LOG_DEBUG, eg_verdict_str(v), c, pi, reason);
+}
+
 /**
  * 차단 목록 적중 시 즉시 차단, 캐시 적중 시 저장된 판정 적용,
- * 둘 다 아니면 LLM 판정 큐에 추가
+ * 둘 다 아니면 LLM 판정 큐에 추가 (결과는 다음 스캔의 refresh_pending에서 반영)
  * 같은 키가 판정 중이면 대기 (PENDING 예약으로 중복 호출 방지)
  */
 static void judge_with_llm(const struct eg_conn *c,
-                           const struct eg_proc_info *pi)
+                           const struct eg_proc_info *pi,
+                           struct eg_judgement *j)
 {
-    struct eg_judgement blocked;
-    if (blocklist_match(pi, &blocked) == 0) {
+    if (blocklist_match(pi, j) == 0) {
         // 이전에 차단한 프로그램의 다른 목적지 접속
-        snprintf(blocked.source, sizeof(blocked.source), "blocklist");
-        event_judgement(c, pi, &blocked);
-        engine_submit_block(c, pi, blocked.reason);
+        snprintf(j->source, sizeof(j->source), "blocklist");
+        event_judgement(c, pi, j);
+        engine_submit_block(c, pi, j->reason);
         return;
     }
 
     struct eg_cache_key key;
     cache_key_make(&key, c, pi->exe);
 
-    struct eg_judgement hit;
-    if (verdict_cache_lookup(&key, &hit) == 0) {
-        apply_cached(c, pi, &hit);
+    if (verdict_cache_lookup(&key, j) == 0) {
+        apply_cached(c, pi, j);
         return;
     }
 
+    set_judgement(j, EG_VERDICT_PENDING, "LLM", "awaiting LLM verdict");
+
     if (!g_use_llm) {
+        snprintf(j->reason, sizeof(j->reason), "LLM disabled");
         event_brief(EG_LOG_INFO, "PENDING", c, pi,
                     "no matching rule, LLM disabled");
         return;
@@ -171,6 +210,7 @@ static void judge_with_llm(const struct eg_conn *c,
 
     if (engine_submit_judge(c, pi, &key) < 0) {
         verdict_cache_remove(&key);
+        snprintf(j->reason, sizeof(j->reason), "judge queue full");
         event_brief(EG_LOG_WARN, "PENDING", c, pi, "judge queue full, skipped");
         return;
     }
@@ -187,13 +227,31 @@ static void apply_cached(const struct eg_conn *c,
                          struct eg_judgement *hit)
 {
     if (hit->verdict == EG_VERDICT_PENDING)
-        return; // 같은 키 판정 진행 중
+        return; // 같은 키 판정 진행 중, 결과는 refresh_pending에서 반영
 
     snprintf(hit->source, sizeof(hit->source), "LLM(cached)");
     event_judgement(c, pi, hit);
 
     if (hit->verdict == EG_VERDICT_BLOCK)
         engine_submit_block(c, pi, hit->reason);
+}
+
+static void set_judgement(struct eg_judgement *j, enum eg_verdict v,
+                          const char *source, const char *reason)
+{
+    memset(j, 0, sizeof(*j));
+    j->verdict = v;
+    snprintf(j->source, sizeof(j->source), "%s", source);
+    snprintf(j->reason, sizeof(j->reason), "%s", reason);
+}
+
+// 이번 스캔 목록에 연결과 판정 기록
+static void record(const struct eg_conn *c, const struct eg_proc_info *pi,
+                   const struct eg_judgement *j, time_t first_seen)
+{
+    struct eg_conn_entry e;
+    conn_entry_fill(&e, c, pi, j, first_seen);
+    conn_state_add(&e);
 }
 
 // 최근 요청 목록에 있으면 1, 없으면 기록 후 0
@@ -206,32 +264,5 @@ static int block_requested(unsigned long inode)
 
     g_recent_blocks[g_recent_next] = inode;
     g_recent_next = (g_recent_next + 1) % EG_RECENT_BLOCKS;
-    return 0;
-}
-
-static int is_seen(unsigned long inode)
-{
-    unsigned long *hit = bsearch(&inode, g_seen, (size_t)g_n_seen,
-                                 sizeof(g_seen[0]), cmp_ulong);
-    return hit != NULL;
-}
-
-// 이번 스캔 목록을 다음 스캔의 비교 기준으로 저장
-static void remember_current(void)
-{
-    qsort(g_current, (size_t)g_n_current, sizeof(g_current[0]), cmp_ulong);
-    memcpy(g_seen, g_current, sizeof(g_current[0]) * (size_t)g_n_current);
-    g_n_seen = g_n_current;
-}
-
-static int cmp_ulong(const void *a, const void *b)
-{
-    unsigned long x = *(const unsigned long *)a;
-    unsigned long y = *(const unsigned long *)b;
-
-    if (x < y)
-        return -1;
-    if (x > y)
-        return 1;
     return 0;
 }
