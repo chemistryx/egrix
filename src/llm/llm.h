@@ -17,10 +17,6 @@
 #define EG_API_KEY_LEN 256
 #define EG_LLM_MODEL "gpt-6-luna"
 
-// gpt-6-luna 단가 (USD / 1M tokens)
-#define EG_PRICE_INPUT 0.10
-#define EG_PRICE_OUTPUT 0.50
-
 #define EG_MAX_INDICATORS 5 // 로그에 표시할 판단 근거 최대 개수
 
 /**
@@ -44,10 +40,5 @@ void llm_abort(void);
 int llm_judge(const struct eg_conn *c, const struct eg_proc_info *pi,
               struct eg_judgement *out);
 
-/**
- * 누적 사용량 (성공한 호출 기준)
- * 예상 비용 계산용, 스레드 안전
- */
-void llm_usage(long *calls, long *input_tokens, long *output_tokens);
 
 #endif // EGRIX_LLM_H

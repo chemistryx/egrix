@@ -52,7 +52,6 @@ static void on_signal(int sig);
 static void reload(void);
 static void print_dashboard(void);
 static void interface_urls(char *buf, size_t size, int port);
-static void print_usage(void);
 static void sleep_ms(int ms);
 
 
@@ -272,10 +271,8 @@ static void shutdown_all(void)
 
     if (!g_dry_run)
         responder_cleanup();
-    if (g_use_llm) {
-        print_usage();
+    if (g_use_llm)
         llm_cleanup();
-    }
     event_ring_close();
     log_info("egrixd stopped");
     pidfile_unlock();
@@ -356,18 +353,6 @@ static void interface_urls(char *buf, size_t size, int port)
         found = 1;
     }
     freeifaddrs(list);
-}
-
-// LLM 누적 사용량과 예상 비용
-static void print_usage(void)
-{
-    long calls, in_tokens, out_tokens;
-    llm_usage(&calls, &in_tokens, &out_tokens);
-
-    double cost = in_tokens / 1e6 * EG_PRICE_INPUT +
-                  out_tokens / 1e6 * EG_PRICE_OUTPUT;
-    log_info("LLM usage: %ld call(s), %ld input / %ld output tokens, "
-             "about $%.4f", calls, in_tokens, out_tokens, cost);
 }
 
 static void sleep_ms(int ms)

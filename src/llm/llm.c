@@ -6,7 +6,6 @@
 #include <curl/curl.h>
 #include <fcntl.h>
 #include <json-c/json.h>
-#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -56,12 +55,6 @@ struct http_buf {
 static char g_api_key[EG_API_KEY_LEN];
 static volatile int g_abort;
 
-// 누적 사용량
-static pthread_mutex_t g_usage_lock = PTHREAD_MUTEX_INITIALIZER;
-static long g_calls;
-static long g_input_tokens;
-static long g_output_tokens;
-
 static int load_key(const char *path);
 static char *build_body(const struct eg_conn *c,
                         const struct eg_proc_info *pi);
@@ -82,8 +75,6 @@ static const char *find_output_text(json_object *content);
 static int parse_verdict(const char *text, struct eg_judgement *out);
 static int verdict_from_word(const char *word, enum eg_verdict *out);
 static void join_indicators(json_object *arr, char *out, size_t size);
-static void add_usage(json_object *root);
-static long get_long(json_object *obj, const char *key);
 
 
 int llm_init(const char *key_path)
@@ -144,15 +135,6 @@ int llm_judge(const struct eg_conn *c, const struct eg_proc_info *pi,
 
     free(resp.data);
     return rc;
-}
-
-void llm_usage(long *calls, long *input_tokens, long *output_tokens)
-{
-    pthread_mutex_lock(&g_usage_lock);
-    *calls = g_calls;
-    *input_tokens = g_input_tokens;
-    *output_tokens = g_output_tokens;
-    pthread_mutex_unlock(&g_usage_lock);
 }
 
 
@@ -386,7 +368,7 @@ static int on_progress(void *p, curl_off_t dlt, curl_off_t dln,
     return g_abort;
 }
 
-// 성공한 응답만 사용량에 반영
+// 응답 JSON에서 모델 출력 텍스트를 꺼내 판정으로 해석
 static int parse_response(const char *resp, struct eg_judgement *out)
 {
     json_object *root = json_tokener_parse(resp);
@@ -398,8 +380,6 @@ static int parse_response(const char *resp, struct eg_judgement *out)
     int rc = -1;
     if (text != NULL)
         rc = parse_verdict(text, out); // text는 root 해제 전까지 유효
-    if (rc == 0)
-        add_usage(root);
 
     json_object_put(root);
     return rc;
@@ -517,30 +497,3 @@ static void join_indicators(json_object *arr, char *out, size_t size)
     }
 }
 
-// 토큰 사용량 누적 (Responses: input/output_tokens, Chat: prompt/completion)
-static void add_usage(json_object *root)
-{
-    json_object *usage;
-    if (!json_object_object_get_ex(root, "usage", &usage))
-        return;
-
-    long in = get_long(usage, "input_tokens") +
-              get_long(usage, "prompt_tokens");
-    long out = get_long(usage, "output_tokens") +
-               get_long(usage, "completion_tokens");
-
-    pthread_mutex_lock(&g_usage_lock);
-    g_calls++;
-    g_input_tokens += in;
-    g_output_tokens += out;
-    pthread_mutex_unlock(&g_usage_lock);
-}
-
-// 키가 없으면 0
-static long get_long(json_object *obj, const char *key)
-{
-    json_object *val;
-    if (!json_object_object_get_ex(obj, key, &val))
-        return 0;
-    return (long)json_object_get_int64(val);
-}
