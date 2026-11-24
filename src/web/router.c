@@ -1,6 +1,7 @@
 #include "web/router.h"
 #include "core/conn_state.h"
 #include "core/event_ring.h"
+#include "web/sse.h"
 #include "web/view.h"
 
 #include <json-c/json.h>
@@ -11,8 +12,10 @@
 /**
  * 처리 함수는 보낸 응답의 상태 코드 반환 (로그용), 쿼리는 req->query
  * 응답을 보내기 전 실패 시 -1 반환, router_dispatch가 500 응답
+ * 스트림을 여는 처리 함수만 res의 stream, since 설정
  */
-typedef int (*route_handler)(int fd, const struct eg_http_request *req);
+typedef int (*route_handler)(int fd, const struct eg_http_request *req,
+                             struct eg_route_result *res);
 
 struct route {
     const char *method;
@@ -29,16 +32,23 @@ static int send_api_ok(int fd, json_object *data);
 static int send_api_error(int fd, int status, const char *allow);
 static int send_error(int fd, const char *path, int status,
                       const char *allow);
-static int handle_index(int fd, const struct eg_http_request *req);
-static int handle_status(int fd, const struct eg_http_request *req);
-static int handle_connections(int fd, const struct eg_http_request *req);
-static int handle_events(int fd, const struct eg_http_request *req);
+static int handle_index(int fd, const struct eg_http_request *req,
+                        struct eg_route_result *res);
+static int handle_status(int fd, const struct eg_http_request *req,
+                         struct eg_route_result *res);
+static int handle_connections(int fd, const struct eg_http_request *req,
+                              struct eg_route_result *res);
+static int handle_events(int fd, const struct eg_http_request *req,
+                         struct eg_route_result *res);
+static int handle_stream(int fd, const struct eg_http_request *req,
+                         struct eg_route_result *res);
 
 static const struct route ROUTES[] = {
     { "GET", "/", handle_index }, // 대시보드 화면
     { "GET", "/api/status", handle_status }, // 데몬 상태
     { "GET", "/api/connections", handle_connections }, // 현재 연결 표
     { "GET", "/api/events", handle_events }, // 지나간 이벤트 기록
+    { "GET", "/api/events/stream", handle_stream }, // 새 이벤트 실시간 수신
 };
 
 
@@ -47,18 +57,26 @@ void router_init(void)
     g_started = time(NULL);
 }
 
-int router_dispatch(int fd, const struct eg_http_request *req)
+void router_dispatch(int fd, const struct eg_http_request *req,
+                     struct eg_route_result *res)
 {
-    const struct route *r = find_route(req->path);
-    if (r == NULL)
-        return send_error(fd, req->path, 404, NULL);
-    if (strcmp(req->method, r->method) != 0)
-        return send_error(fd, req->path, 405, r->method);
+    res->status = 0;
+    res->stream = 0;
+    res->since = 0;
 
-    int status = r->handler(fd, req);
-    if (status < 0)
-        return send_error(fd, req->path, 500, NULL);
-    return status;
+    const struct route *r = find_route(req->path);
+    if (r == NULL) {
+        res->status = send_error(fd, req->path, 404, NULL);
+        return;
+    }
+    if (strcmp(req->method, r->method) != 0) {
+        res->status = send_error(fd, req->path, 405, r->method);
+        return;
+    }
+
+    res->status = r->handler(fd, req, res);
+    if (res->status < 0)
+        res->status = send_error(fd, req->path, 500, NULL);
 }
 
 
@@ -128,9 +146,11 @@ static int send_error(int fd, const char *path, int status,
 }
 
 // GET /, 대시보드 화면 (화면 구현 전까지 안내 문구)
-static int handle_index(int fd, const struct eg_http_request *req)
+static int handle_index(int fd, const struct eg_http_request *req,
+                        struct eg_route_result *res)
 {
     (void)req;
+    (void)res;
     const char *body = "egrixd dashboard (not implemented yet)\n";
     http_send(fd, 200, "text/plain", body, strlen(body));
     return 200;
@@ -140,9 +160,11 @@ static int handle_index(int fd, const struct eg_http_request *req)
  * GET /api/status, 데몬 가동 여부 확인 (대시보드 상단 상태, 연결 끊김 감지)
  * data: {"uptime_sec": N}
  */
-static int handle_status(int fd, const struct eg_http_request *req)
+static int handle_status(int fd, const struct eg_http_request *req,
+                         struct eg_route_result *res)
 {
     (void)req;
+    (void)res;
     json_object *data = json_object_new_object();
     json_object_object_add(data, "uptime_sec",
                            json_object_new_int64(time(NULL) - g_started));
@@ -155,9 +177,11 @@ static int handle_status(int fd, const struct eg_http_request *req)
  * data: [{연결, 프로세스, 판정}, ...]
  * 읽기 잠금 안에서는 JSON 생성만 하고 전송은 잠금 해제 후
  */
-static int handle_connections(int fd, const struct eg_http_request *req)
+static int handle_connections(int fd, const struct eg_http_request *req,
+                              struct eg_route_result *res)
 {
     (void)req;
+    (void)res;
     json_object *list = json_object_new_array();
 
     conn_state_rdlock();
@@ -176,8 +200,10 @@ static int handle_connections(int fd, const struct eg_http_request *req)
  * /api/events/stream?since=last_id로 이어 받음
  * data: {"last_id": M, "events": [...]}, since가 없으면 남아 있는 전체
  */
-static int handle_events(int fd, const struct eg_http_request *req)
+static int handle_events(int fd, const struct eg_http_request *req,
+                         struct eg_route_result *res)
 {
+    (void)res;
     uint64_t since = 0;
     if (http_query_u64(req->query, "since", &since) < 0)
         return send_api_error(fd, 400, NULL);
@@ -196,3 +222,19 @@ static int handle_events(int fd, const struct eg_http_request *req)
     return send_api_ok(fd, data);
 }
 
+/**
+ * GET /api/events/stream, 새 판정과 대응 이벤트 실시간 수신 (SSE)
+ * 대시보드 타임라인 실시간 갱신 용도, 응답 헤더 전송 후 연결 유지
+ * 이후 이벤트 전송은 web.c 이벤트 루프가 담당
+ * 헤더 전송 실패 시 stream을 0으로 두어 호출자가 연결 종료
+ */
+static int handle_stream(int fd, const struct eg_http_request *req,
+                         struct eg_route_result *res)
+{
+    if (sse_resolve_since(req, &res->since) < 0)
+        return send_api_error(fd, 400, NULL);
+
+    if (sse_send_headers(fd) == 0)
+        res->stream = 1;
+    return 200;
+}

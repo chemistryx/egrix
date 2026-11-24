@@ -14,11 +14,13 @@
 #define EG_HTTP_INCOMPLETE 1 // http_parse_request: 헤더 끝 미도착
 #define EG_HTTP_METHOD_LEN 8
 #define EG_HTTP_PATH_LEN 256 // 경로와 쿼리 문자열을 합친 최대 길이
+#define EG_HTTP_ID_LEN 32
 
 struct eg_http_request {
     char method[EG_HTTP_METHOD_LEN];
     char path[EG_HTTP_PATH_LEN]; // "?" 앞부분, 경로 분기 기준
     char query[EG_HTTP_PATH_LEN]; // "?" 뒷부분 (예: "since=120"), 없으면 ""
+    char last_event_id[EG_HTTP_ID_LEN]; // SSE 재접속 시 Last-Event-ID 헤더
 };
 
 /**
@@ -30,7 +32,8 @@ int http_listen(const char *addr, uint16_t port);
 
 /**
  * 지금까지 받은 요청 버퍼(buf, '\0' 종료) 해석
- * 헤더 끝(빈 줄)이 있으면 요청 줄(메서드, 경로, 쿼리, 버전)을 out에 저장
+ * 헤더 끝(빈 줄)이 있으면 요청 줄(메서드, 경로, 쿼리, 버전)과
+ * Last-Event-ID 헤더를 out에 저장
  * 반환값: 성공 0, 헤더 끝 미도착 EG_HTTP_INCOMPLETE,
  *   형식 오류 400, 경로 과다 414
  */
@@ -51,6 +54,15 @@ int http_send(int fd, int status, const char *content_type,
 int http_send_headers(int fd, int status, const char *content_type,
                       const char *extra_header, const char *body,
                       size_t body_len);
+
+// 버퍼 전체를 그대로 전송 (상태 줄과 헤더를 직접 구성하는 SSE 시작용)
+int http_send_raw(int fd, const char *buf, size_t len);
+
+/**
+ * 기다리지 않고 한 번에 전송 (SSE 스트림용)
+ * 소켓 버퍼가 부족해 일부만 보내졌거나 실패하면 -1, 호출자는 연결 종료
+ */
+int http_send_nowait(int fd, const char *buf, size_t len);
 
 /**
  * 오류 응답 전송, 본문은 상태 문구 (예: "404 Not Found")

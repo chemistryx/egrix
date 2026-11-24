@@ -7,12 +7,16 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
 static int parse_request_line(const char *buf, struct eg_http_request *out);
 static int is_method_token(const char *s);
 static const char *header_end(const char *buf);
+static void read_last_event_id(const char *buf, char *out, size_t size);
+static int copy_header_value(const char *line, const char *name, char *out,
+                             size_t size);
 static int send_all(int fd, const char *buf, size_t len);
 static int close_keep_errno(int fd);
 
@@ -46,7 +50,12 @@ int http_parse_request(const char *buf, struct eg_http_request *out)
 {
     if (header_end(buf) == NULL)
         return EG_HTTP_INCOMPLETE;
-    return parse_request_line(buf, out);
+
+    int rc = parse_request_line(buf, out);
+    if (rc == 0)
+        read_last_event_id(buf, out->last_event_id,
+                           sizeof(out->last_event_id));
+    return rc;
 }
 
 int http_send(int fd, int status, const char *content_type,
@@ -75,6 +84,17 @@ int http_send_headers(int fd, int status, const char *content_type,
     if (send_all(fd, head, (size_t)n) < 0)
         return -1;
     return send_all(fd, body, body_len);
+}
+
+int http_send_raw(int fd, const char *buf, size_t len)
+{
+    return send_all(fd, buf, len);
+}
+
+int http_send_nowait(int fd, const char *buf, size_t len)
+{
+    ssize_t n = send(fd, buf, len, MSG_DONTWAIT | MSG_NOSIGNAL);
+    return (n == (ssize_t)len) ? 0 : -1;
 }
 
 int http_send_error(int fd, int status, const char *allow)
@@ -203,6 +223,36 @@ static int is_method_token(const char *s)
         if (!isupper((unsigned char)*s))
             return 0;
     }
+    return 1;
+}
+
+// 헤더 줄에서 Last-Event-ID 값 찾기, 없으면 빈 문자열
+static void read_last_event_id(const char *buf, char *out, size_t size)
+{
+    out[0] = '\0';
+
+    // 요청 줄 다음 줄부터 빈 줄(헤더 끝) 전까지
+    const char *line = strchr(buf, '\n');
+    while (line != NULL && line[1] != '\r' && line[1] != '\n') {
+        line++;
+        if (copy_header_value(line, "Last-Event-ID:", out, size))
+            return;
+        line = strchr(line, '\n');
+    }
+}
+
+// line이 name으로 시작하면(대소문자 무시) 값을 out에 복사 후 1
+static int copy_header_value(const char *line, const char *name, char *out,
+                             size_t size)
+{
+    size_t name_len = strlen(name);
+    if (strncasecmp(line, name, name_len) != 0)
+        return 0;
+
+    const char *value = line + name_len;
+    while (*value == ' ')
+        value++;
+    snprintf(out, size, "%.*s", (int)strcspn(value, "\r\n"), value);
     return 1;
 }
 
