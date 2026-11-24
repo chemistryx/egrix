@@ -5,6 +5,7 @@
  *   kill, nft, PID 파일, 로그 파일, syslog 미사용
  * -d: DEBUG 레벨로 출력 (설정 파일의 log_level 무시)
  * 키 파일이 없으면 LLM 없이 실행 (미판정 연결은 PENDING 출력만)
+ * SIGHUP: 정책 파일 다시 읽기
  */
 #include "core/config.h"
 #include "core/daemon.h"
@@ -35,6 +36,7 @@ static struct eg_config g_config;
 static struct eg_policy g_policy;
 
 static volatile sig_atomic_t g_stop;
+static volatile sig_atomic_t g_reload; // SIGHUP 수신, 다음 스캔 전에 재적재
 static int g_dry_run;
 static int g_use_llm;
 
@@ -47,6 +49,7 @@ static int lock_instance(void);
 static int start_threads(void);
 static void shutdown_all(void);
 static void on_signal(int sig);
+static void reload(void);
 static void print_dashboard(void);
 static void interface_urls(char *buf, size_t size, int port);
 static void print_usage(void);
@@ -102,6 +105,10 @@ int main(int argc, char **argv)
 
     monitor_init(&g_config, &g_policy, g_use_llm);
     while (!g_stop) {
+        if (g_reload) {
+            g_reload = 0;
+            reload();
+        }
         monitor_scan();
         sleep_ms(EG_SCAN_INTERVAL_MS);
     }
@@ -118,6 +125,7 @@ static int setup(const char *config_path, const char *key_path, int debug)
     sa.sa_handler = on_signal;
     sigaction(SIGINT, &sa, NULL);
     sigaction(SIGTERM, &sa, NULL);
+    sigaction(SIGHUP, &sa, NULL);
 
     // nft 조기 종료 시 파이프 쓰기에 의한 SIGPIPE 종료 방지
     signal(SIGPIPE, SIG_IGN);
@@ -237,7 +245,7 @@ static int lock_instance(void)
 
 /**
  * 엔진, 웹 스레드 시작
- * 생성되는 스레드가 SIGINT, SIGTERM을 받지 않도록 차단 후 시작
+ * 생성되는 스레드가 SIGINT, SIGTERM, SIGHUP을 받지 않도록 차단 후 시작
  * 시그널은 메인 스레드에서만 처리 (nanosleep 중단으로 루프 종료)
  * 웹 서버 실패(포트 사용 중 등)는 경고 후 대시보드 없이 계속 실행
  */
@@ -247,6 +255,7 @@ static int start_threads(void)
     sigemptyset(&block);
     sigaddset(&block, SIGINT);
     sigaddset(&block, SIGTERM);
+    sigaddset(&block, SIGHUP);
     pthread_sigmask(SIG_BLOCK, &block, &old);
 
     int rc = engine_start(&g_config, g_dry_run, g_use_llm);
@@ -277,8 +286,28 @@ static void shutdown_all(void)
 
 static void on_signal(int sig)
 {
-    (void)sig;
+    if (sig == SIGHUP) {
+        g_reload = 1;
+        return;
+    }
     g_stop = 1;
+}
+
+/**
+ * SIGHUP 처리: 정책 파일 다시 읽기
+ * 정책 파일을 열 수 없으면 기존 정책 유지
+ * 설정 파일(egrixd.conf) 변경은 재시작 필요
+ */
+static void reload(void)
+{
+    static struct eg_policy fresh; // 크기 문제로 스택 대신 정적 영역
+    if (policy_load(g_config.policy_file, &fresh) < 0) {
+        log_error("reload: %s: %s, keeping current policy",
+                  g_config.policy_file, strerror(errno));
+        return;
+    }
+    g_policy = fresh;
+    log_info("policy reloaded (%d rule(s))", g_policy.n_rules);
 }
 
 /**
