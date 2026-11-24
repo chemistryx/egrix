@@ -89,13 +89,13 @@ static void add_usage(json_object *root);
 static long get_long(json_object *obj, const char *key);
 
 
-int llm_init(const char *key_path, const struct eg_policy *policy)
+int llm_init(const char *key_path, const struct eg_config *cfg)
 {
     if (load_key(key_path) < 0)
         return -1;
 
-    snprintf(g_model, sizeof(g_model), "%s", policy->llm_model);
-    g_api = policy->llm_api;
+    snprintf(g_model, sizeof(g_model), "%s", cfg->llm_model);
+    g_api = cfg->llm_api;
     g_abort = 0;
 
     // 스레드 생성 전 1회 호출 필요 (스레드 안전하지 않음)

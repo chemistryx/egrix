@@ -20,7 +20,7 @@ static pthread_t g_workers[EG_LLM_WORKERS];
 static int g_n_workers;
 static pthread_t g_responder;
 
-static const struct eg_policy *g_policy;
+static const struct eg_config *g_cfg;
 static int g_dry_run;
 
 static struct eg_inode_map g_responder_map; // 대응기 스레드 전용
@@ -42,9 +42,9 @@ static void unhold_process(pid_t pid, int resume);
 static void release_all(void);
 
 
-int engine_start(const struct eg_policy *policy, int dry_run, int use_llm)
+int engine_start(const struct eg_config *cfg, int dry_run, int use_llm)
 {
-    g_policy = policy;
+    g_cfg = cfg;
     g_dry_run = dry_run;
 
     if (queue_init(&g_judge_queue, sizeof(struct eg_judge_req),
@@ -97,7 +97,7 @@ int engine_submit_judge(const struct eg_conn *c, const struct eg_proc_info *pi,
     req.held_pid = 0;
 
     // 큐 추가 후 멈추면 판정이 먼저 끝나 재개 신호를 놓칠 수 있으므로 먼저 멈춤
-    if (g_policy->hold_pending)
+    if (g_cfg->hold_pending)
         req.held_pid = hold_process(pi->pid);
 
     if (queue_push(&g_judge_queue, &req) < 0) {
@@ -160,7 +160,7 @@ static void apply_llm_verdict(const struct eg_judge_req *req,
                               struct eg_judgement *j)
 {
     if (j->verdict == EG_VERDICT_BLOCK &&
-        j->confidence < g_policy->llm_threshold) {
+        j->confidence < g_cfg->llm_threshold) {
         j->verdict = EG_VERDICT_REVIEW;
         j->downgraded = 1;
     }
@@ -171,7 +171,7 @@ static void apply_llm_verdict(const struct eg_judge_req *req,
     if (j->verdict != EG_VERDICT_BLOCK)
         return;
 
-    blocklist_add(&req->proc, j, g_policy->block_timeout);
+    blocklist_add(&req->proc, j, g_cfg->block_timeout);
     engine_submit_block(&req->conn, &req->proc, j->reason);
 }
 
@@ -195,11 +195,11 @@ static void execute_block(const struct eg_block_req *req)
     int killed = kill_holders(req->conn.inode);
 
     const char *nft = "nft blocked";
-    if (responder_block_dst(&req->conn, g_policy->block_timeout) < 0)
+    if (responder_block_dst(&req->conn, g_cfg->block_timeout) < 0)
         nft = "nft failed";
 
     event_action(&req->conn, &req->proc, "killed %d process(es), %s (%ds)",
-                 killed, nft, g_policy->block_timeout);
+                 killed, nft, g_cfg->block_timeout);
 }
 
 /**

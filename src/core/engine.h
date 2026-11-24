@@ -7,8 +7,8 @@
 #ifndef EGRIX_ENGINE_H
 #define EGRIX_ENGINE_H
 
+#include "core/config.h"
 #include "detect/detector.h"
-#include "detect/policy.h"
 #include "detect/verdict_cache.h"
 #include "scan/proc_info.h"
 #include "scan/tcp_table.h"
@@ -35,7 +35,7 @@ struct eg_block_req {
  * use_llm이 0이면 워커 미생성
  * dry_run이면 대응기가 kill, nft 생략
  */
-int engine_start(const struct eg_policy *policy, int dry_run, int use_llm);
+int engine_start(const struct eg_config *cfg, int dry_run, int use_llm);
 
 // 큐 닫기, 진행 중인 LLM 요청 중단, 스레드 종료 대기, 보류 프로세스 재개
 void engine_stop(void);

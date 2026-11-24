@@ -1,0 +1,48 @@
+/**
+ * 데몬 설정 파일 (기본 conf/egrixd.conf)
+ * 형식: "<키> <값>", '#' 이후는 주석
+ * 허용 규칙은 policy_file이 가리키는 정책 파일에 별도 작성
+ */
+#ifndef EGRIX_CONFIG_H
+#define EGRIX_CONFIG_H
+
+#include <limits.h>
+
+#define EG_DEFAULT_CONFIG "conf/egrixd.conf"
+#define EG_DEFAULT_POLICY_FILE "conf/policy.conf"
+#define EG_DEFAULT_BLOCK_TIMEOUT 3600
+#define EG_DEFAULT_LLM_MODEL "gpt-6-luna"
+#define EG_DEFAULT_LLM_THRESHOLD 0.8
+#define EG_DEFAULT_WEB_ADDR "127.0.0.1"
+#define EG_DEFAULT_WEB_PORT 7749
+#define EG_MODEL_LEN 64
+#define EG_ADDR_LEN 16 // IPv4 문자열 최대 길이 + 1
+
+// OpenAI 엔드포인트 종류
+enum eg_llm_api {
+    EG_LLM_API_RESPONSES, // /v1/responses
+    EG_LLM_API_CHAT, // /v1/chat/completions
+};
+
+struct eg_config {
+    char policy_file[PATH_MAX];
+    int block_timeout; // nft 차단 유지 시간 (초)
+    int hold_pending; // LLM 판정 동안 프로세스 SIGSTOP 보류
+    char llm_model[EG_MODEL_LEN];
+    enum eg_llm_api llm_api;
+    double llm_threshold; // LLM block 실행 최소 confidence
+    char web_addr[EG_ADDR_LEN]; // 대시보드 수신 주소, 루프백 외에는 외부 노출
+    int web_port; // 대시보드 시작 포트, 사용 중이면 다음 포트 시도
+};
+
+// 모든 항목을 기본값으로 초기화
+void config_defaults(struct eg_config *out);
+
+/**
+ * 설정 파일을 읽어 기본값 위에 덮어씀
+ * 알 수 없는 키, 잘못된 값은 경고 후 건너뜀
+ * 반환값: 성공 0, 파일 열기 실패 시 -1
+ */
+int config_load(const char *path, struct eg_config *out);
+
+#endif // EGRIX_CONFIG_H

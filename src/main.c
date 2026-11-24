@@ -1,10 +1,11 @@
 /**
- * egrixd: 아웃바운드 연결 감시 (3단계, 포그라운드 + 스레드)
- * egrixd [-c 정책 파일] [-k API 키 파일] [-n] [-v]
+ * egrixd: 아웃바운드 연결 감시 (포그라운드 + 스레드)
+ * egrixd [-c 설정 파일] [-k API 키 파일] [-n] [-v]
  * -n: dry-run, 판정만 출력하고 kill, nft 미실행 (root 불필요)
  * -v: ALLOW 판정도 상세 블록으로 출력
  * 키 파일이 없으면 LLM 없이 실행 (미판정 연결은 PENDING 출력만)
  */
+#include "core/config.h"
 #include "core/engine.h"
 #include "core/event.h"
 #include "detect/blocklist.h"
@@ -19,6 +20,7 @@
 #include "web/web.h"
 
 #include <arpa/inet.h>
+#include <errno.h>
 #include <ifaddrs.h>
 #include <pthread.h>
 #include <signal.h>
@@ -29,13 +31,13 @@
 #include <unistd.h>
 
 #define EG_SCAN_INTERVAL_MS 500
-#define EG_DEFAULT_POLICY "conf/policy.conf"
 #define EG_DEFAULT_KEY "conf/openai.key"
 #define EG_RECENT_BLOCKS 64
 
 // 스택 크기 초과 방지
 static struct eg_conn_table g_table;
 static struct eg_inode_map g_imap;
+static struct eg_config g_config;
 static struct eg_policy g_policy;
 
 // 직전 스캔의 아웃바운드 inode (정렬), 새 연결 판별용
@@ -53,7 +55,8 @@ static int g_dry_run;
 static int g_use_llm;
 static int g_web_port = -1; // 실제 대시보드 포트, 실패 시 -1
 
-static int setup(const char *policy_path, const char *key_path);
+static int setup(const char *config_path, const char *key_path);
+static int load_settings(const char *config_path);
 static int start_threads(void);
 static void shutdown_all(void);
 static void on_signal(int sig);
@@ -77,13 +80,13 @@ static void sleep_ms(int ms);
 
 int main(int argc, char **argv)
 {
-    const char *policy_path = EG_DEFAULT_POLICY;
+    const char *config_path = EG_DEFAULT_CONFIG;
     const char *key_path = EG_DEFAULT_KEY;
     int opt;
 
     while ((opt = getopt(argc, argv, "c:k:nvh")) != -1) {
         if (opt == 'c') {
-            policy_path = optarg;
+            config_path = optarg;
             continue;
         }
         if (opt == 'k') {
@@ -98,12 +101,12 @@ int main(int argc, char **argv)
             event_set_verbose(1);
             continue;
         }
-        fprintf(stderr, "usage: %s [-c policy] [-k keyfile] [-n] [-v]\n",
+        fprintf(stderr, "usage: %s [-c config] [-k keyfile] [-n] [-v]\n",
                 argv[0]);
         return (opt == 'h') ? 0 : 2;
     }
 
-    if (setup(policy_path, key_path) < 0)
+    if (setup(config_path, key_path) < 0)
         return 1;
     if (start_threads() < 0) {
         fprintf(stderr, "egrixd: engine start failed\n");
@@ -112,8 +115,8 @@ int main(int argc, char **argv)
 
     printf("egrixd started (%s, %d rule(s), block_timeout %ds, LLM %s%s)\n",
            g_dry_run ? "dry-run" : "enforcing", g_policy.n_rules,
-           g_policy.block_timeout, g_use_llm ? g_policy.llm_model : "off",
-           g_policy.hold_pending ? ", hold_pending" : "");
+           g_config.block_timeout, g_use_llm ? g_config.llm_model : "off",
+           g_config.hold_pending ? ", hold_pending" : "");
     print_dashboard();
     fflush(stdout);
 
@@ -127,7 +130,7 @@ int main(int argc, char **argv)
 }
 
 
-static int setup(const char *policy_path, const char *key_path)
+static int setup(const char *config_path, const char *key_path)
 {
     struct sigaction sa;
     memset(&sa, 0, sizeof(sa));
@@ -138,12 +141,10 @@ static int setup(const char *policy_path, const char *key_path)
     // nft 조기 종료 시 파이프 쓰기에 의한 SIGPIPE 종료 방지
     signal(SIGPIPE, SIG_IGN);
 
-    if (policy_load(policy_path, &g_policy) < 0) {
-        perror(policy_path);
+    if (load_settings(config_path) < 0)
         return -1;
-    }
 
-    g_use_llm = (llm_init(key_path, &g_policy) == 0);
+    g_use_llm = (llm_init(key_path, &g_config) == 0);
     if (!g_use_llm)
         fprintf(stderr, "egrixd: %s not readable, LLM disabled\n", key_path);
 
@@ -156,6 +157,23 @@ static int setup(const char *policy_path, const char *key_path)
     }
     if (responder_init() < 0) {
         fprintf(stderr, "egrixd: nft setup failed\n");
+        return -1;
+    }
+    return 0;
+}
+
+// 설정 파일과 설정이 가리키는 정책 파일 로드
+static int load_settings(const char *config_path)
+{
+    config_defaults(&g_config);
+    if (config_load(config_path, &g_config) < 0) {
+        fprintf(stderr, "egrixd: %s: %s\n", config_path, strerror(errno));
+        return -1;
+    }
+
+    if (policy_load(g_config.policy_file, &g_policy) < 0) {
+        fprintf(stderr, "egrixd: %s: %s\n", g_config.policy_file,
+                strerror(errno));
         return -1;
     }
     return 0;
@@ -175,9 +193,9 @@ static int start_threads(void)
     sigaddset(&block, SIGTERM);
     pthread_sigmask(SIG_BLOCK, &block, &old);
 
-    int rc = engine_start(&g_policy, g_dry_run, g_use_llm);
+    int rc = engine_start(&g_config, g_dry_run, g_use_llm);
     if (rc == 0)
-        g_web_port = web_start(g_policy.web_addr, (uint16_t)g_policy.web_port);
+        g_web_port = web_start(g_config.web_addr, (uint16_t)g_config.web_port);
 
     pthread_sigmask(SIG_SETMASK, &old, NULL);
     return rc;
@@ -321,7 +339,7 @@ static void judge_with_llm(const struct eg_conn *c,
     }
 
     const char *msg = "no matching rule, sent to LLM";
-    if (g_policy.hold_pending)
+    if (g_config.hold_pending)
         msg = "no matching rule, sent to LLM, process held";
     event_brief("PENDING", c, pi, msg);
 }
@@ -388,11 +406,11 @@ static int cmp_ulong(const void *a, const void *b)
  */
 static void print_dashboard(void)
 {
-    const char *addr = g_policy.web_addr;
+    const char *addr = g_config.web_addr;
 
     if (g_web_port < 0) {
         fprintf(stderr, "egrixd: web server on %s from port %d failed, "
-                        "dashboard off\n", addr, g_policy.web_port);
+                        "dashboard off\n", addr, g_config.web_port);
         return;
     }
 
