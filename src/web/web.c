@@ -34,6 +34,7 @@ static void read_client(struct client *c);
 static void respond(struct client *c, const struct eg_http_request *req);
 static void expire_clients(void);
 static void close_client(struct client *c);
+static void set_nonblock_cloexec(int fd);
 static void set_blocking_for_send(int fd);
 static long now_ms(void);
 
@@ -140,10 +141,10 @@ static void handle_ready(const struct pollfd *pfds, const int *slots, int n)
 static void accept_clients(void)
 {
     for (;;) {
-        int fd = accept4(g_listen_fd, NULL, NULL,
-                         SOCK_NONBLOCK | SOCK_CLOEXEC);
+        int fd = accept(g_listen_fd, NULL, NULL);
         if (fd < 0)
             return; // EAGAIN: 대기 중인 접속 없음
+        set_nonblock_cloexec(fd);
 
         struct client *slot = NULL;
         for (int i = 0; i < EG_WEB_MAX_CLIENTS && slot == NULL; i++) {
@@ -235,6 +236,13 @@ static void close_client(struct client *c)
         return;
     close(c->fd);
     c->fd = -1;
+}
+
+// 이벤트 루프용 논블로킹, exec된 자식(nft)으로 상속 방지
+static void set_nonblock_cloexec(int fd)
+{
+    fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
+    fcntl(fd, F_SETFD, FD_CLOEXEC);
 }
 
 /**
