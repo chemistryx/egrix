@@ -7,7 +7,6 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/socket.h>
-#include <sys/time.h>
 #include <unistd.h>
 
 static int parse_request_line(const char *buf, struct eg_http_request *out);
@@ -42,34 +41,10 @@ int http_listen(const char *addr, uint16_t port)
     return fd;
 }
 
-/**
- * TCP는 요청을 여러 조각으로 나눠 전달할 수 있으므로
- * 헤더 끝이 보일 때까지 recv 반복
- */
-int http_read_request(int fd, struct eg_http_request *out)
+int http_parse_request(const char *buf, struct eg_http_request *out)
 {
-    struct timeval tv = { .tv_sec = EG_HTTP_RECV_TIMEOUT_SEC, .tv_usec = 0 };
-    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
-
-    char buf[EG_HTTP_MAX_REQUEST];
-    size_t len = 0;
-    buf[0] = '\0';
-
-    while (header_end(buf) == NULL) {
-        if (len >= sizeof(buf) - 1)
-            return 431;
-
-        ssize_t n = recv(fd, buf + len, sizeof(buf) - 1 - len, 0);
-        if (n < 0 && errno == EINTR)
-            continue;
-        if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK))
-            return (len == 0) ? -1 : 408; // SO_RCVTIMEO 초과
-        if (n <= 0)
-            return -1; // 오류 또는 상대가 연결 종료
-
-        len += (size_t)n;
-        buf[len] = '\0';
-    }
+    if (header_end(buf) == NULL)
+        return EG_HTTP_INCOMPLETE;
     return parse_request_line(buf, out);
 }
 

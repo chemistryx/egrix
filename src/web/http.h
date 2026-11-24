@@ -1,6 +1,7 @@
 /**
  * HTTP 서버 공통 함수 (소켓 직접 구현, HTTP/1.1)
  * 요청마다 연결 종료 (keep-alive 미지원), 요청 본문 미지원 (헤더까지만 읽음)
+ * 소켓 읽기와 시간 제한은 호출자(web.c 이벤트 루프)가 담당
  */
 #ifndef EGRIX_HTTP_H
 #define EGRIX_HTTP_H
@@ -10,7 +11,7 @@
 
 #define EG_HTTP_BACKLOG 16 // accept 대기열 길이
 #define EG_HTTP_MAX_REQUEST 8192 // 요청 줄 + 헤더 최대 크기
-#define EG_HTTP_RECV_TIMEOUT_SEC 2 // 요청을 끝까지 보내지 않는 클라이언트 대비
+#define EG_HTTP_INCOMPLETE 1 // http_parse_request: 헤더 끝 미도착
 #define EG_HTTP_METHOD_LEN 8
 #define EG_HTTP_PATH_LEN 256 // 경로와 쿼리 문자열을 합친 최대 길이
 
@@ -28,12 +29,12 @@ struct eg_http_request {
 int http_listen(const char *addr, uint16_t port);
 
 /**
- * 헤더 끝(빈 줄)까지 요청을 읽고 요청 줄(메서드, 경로, 쿼리, 버전) 해석
- * 반환값: 성공 0, 연결 끊김 또는 데이터 없이 시간 초과 -1,
- *   형식 오류 400, 요청 도중 시간 초과 408, 경로 과다 414, 헤더 과다 431
- * 데이터 없는 시간 초과는 브라우저의 미리 연결(preconnect)이므로 응답 불필요
+ * 지금까지 받은 요청 버퍼(buf, '\0' 종료) 해석
+ * 헤더 끝(빈 줄)이 있으면 요청 줄(메서드, 경로, 쿼리, 버전)을 out에 저장
+ * 반환값: 성공 0, 헤더 끝 미도착 EG_HTTP_INCOMPLETE,
+ *   형식 오류 400, 경로 과다 414
  */
-int http_read_request(int fd, struct eg_http_request *out);
+int http_parse_request(const char *buf, struct eg_http_request *out);
 
 /**
  * 상태 줄, 헤더, 본문을 순서대로 전송
