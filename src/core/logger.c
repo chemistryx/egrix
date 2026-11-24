@@ -20,7 +20,6 @@ static enum eg_log_level g_level = EG_LOG_INFO;
 
 static void log_line(enum eg_log_level level, const char *fmt, va_list ap);
 static void format_time(char *buf, size_t size);
-static const char *level_name(enum eg_log_level level);
 static const char *tag_color(const char *tag);
 static int use_color(void);
 
@@ -33,6 +32,12 @@ void log_set_level(enum eg_log_level level)
 int log_enabled(enum eg_log_level level)
 {
     return level >= g_level;
+}
+
+const char *log_level_name(enum eg_log_level level)
+{
+    static const char *const names[] = { "DEBUG", "INFO", "WARN", "ERROR" };
+    return names[level];
 }
 
 int log_parse_level(const char *name, enum eg_log_level *out)
@@ -97,7 +102,7 @@ void log_head(enum eg_log_level level)
     format_time(ts, sizeof(ts));
 
     printf("[%s]", ts);
-    log_tag(level_name(level));
+    log_tag(log_level_name(level));
 }
 
 void log_tag(const char *tag)
@@ -131,11 +136,6 @@ static void format_time(char *buf, size_t size)
     strftime(buf, size, "%Y-%m-%dT%H:%M:%S", &tm);
 }
 
-static const char *level_name(enum eg_log_level level)
-{
-    static const char *const names[] = { "DEBUG", "INFO", "WARN", "ERROR" };
-    return names[level];
-}
 
 static const char *tag_color(const char *tag)
 {

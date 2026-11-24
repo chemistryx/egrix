@@ -7,6 +7,7 @@
  */
 #include "core/config.h"
 #include "core/engine.h"
+#include "core/event_ring.h"
 #include "core/logger.h"
 #include "core/monitor.h"
 #include "detect/policy.h"
@@ -115,6 +116,11 @@ static int setup(const char *config_path, const char *key_path, int debug)
         return -1;
     log_set_level(debug ? EG_LOG_DEBUG : g_config.log_level);
 
+    if (event_ring_init() < 0) {
+        log_error("event notification pipe creation failed");
+        return -1;
+    }
+
     g_use_llm = (llm_init(key_path, &g_config) == 0);
     if (!g_use_llm)
         log_warn("%s not readable, LLM disabled", key_path);
@@ -182,6 +188,7 @@ static void shutdown_all(void)
         print_usage();
         llm_cleanup();
     }
+    event_ring_close();
     log_info("egrixd stopped");
 }
 

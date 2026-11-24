@@ -2,6 +2,7 @@
  * 판정, 대응 이벤트 출력 (4단계에서 웹 전송용 이벤트 링 버퍼로 확장)
  * BLOCK, REVIEW 판정은 여러 줄 상세 블록, 그 외는 한 줄 요약
  * 로그 레벨 기준은 core/logger.h, 설정 레벨 미만은 출력 생략
+ * INFO 이상 이벤트는 출력 레벨과 관계없이 core/event_ring에도 기록
  * 여러 스레드에서 호출, core/logger의 출력 잠금으로 이벤트 단위 출력 보장
  */
 #ifndef EGRIX_EVENT_H

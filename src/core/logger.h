@@ -28,6 +28,9 @@ void log_set_level(enum eg_log_level level);
 // level이 현재 설정 이상이면 1
 int log_enabled(enum eg_log_level level);
 
+// 레벨 이름 ("DEBUG", "INFO", "WARN", "ERROR")
+const char *log_level_name(enum eg_log_level level);
+
 // "debug", "info", "warn", "error" -> 레벨, 알 수 없는 이름은 -1
 int log_parse_level(const char *name, enum eg_log_level *out);
 

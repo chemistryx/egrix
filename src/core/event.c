@@ -1,4 +1,5 @@
 #include "core/event.h"
+#include "core/event_ring.h"
 #include "core/logger.h"
 #include "llm/mask.h"
 
@@ -8,7 +9,13 @@
 
 #define EG_LABEL_INDENT "  " // 상세 블록 필드 들여쓰기
 #define EG_LABEL_WIDTH 9 // "  " 이후 라벨 칸 너비 ("signals" + 공백 2)
+// 링 버퍼 기록 기준 레벨, 화면 출력 log_level과 별개
+#define EG_RECORD_MIN_LEVEL EG_LOG_INFO
 
+static enum eg_log_level judgement_level(const struct eg_judgement *j);
+static void record(enum eg_log_level level, const char *tag,
+                   const struct eg_conn *c, const struct eg_proc_info *pi,
+                   const struct eg_judgement *j, const char *msg);
 static void print_detail(enum eg_log_level level, const struct eg_conn *c,
                          const struct eg_proc_info *pi,
                          const struct eg_judgement *j);
@@ -24,6 +31,7 @@ void event_brief(enum eg_log_level level, const char *tag,
                  const struct eg_conn *c, const struct eg_proc_info *pi,
                  const char *msg)
 {
+    record(level, tag, c, pi, NULL, msg);
     if (!log_enabled(level))
         return;
 
@@ -36,25 +44,19 @@ void event_brief(enum eg_log_level level, const char *tag,
 void event_judgement(const struct eg_conn *c, const struct eg_proc_info *pi,
                      const struct eg_judgement *j)
 {
-    // BLOCK, REVIEW는 사람이 확인할 알림
-    if (j->verdict != EG_VERDICT_ALLOW) {
-        if (log_enabled(EG_LOG_WARN))
-            print_detail(EG_LOG_WARN, c, pi, j);
+    enum eg_log_level level = judgement_level(j);
+    record(level, eg_verdict_str(j->verdict), c, pi, j, NULL);
+    if (!log_enabled(level))
+        return;
+
+    // BLOCK, REVIEW는 항상 상세 블록, ALLOW는 DEBUG 레벨에서만 상세 블록
+    if (j->verdict != EG_VERDICT_ALLOW || log_enabled(EG_LOG_DEBUG)) {
+        print_detail(level, c, pi, j);
         return;
     }
-
-    if (log_enabled(EG_LOG_DEBUG)) {
-        print_detail(EG_LOG_DEBUG, c, pi, j);
-        return;
-    }
-
-    // 캐시 ALLOW는 이미 출력한 판정의 반복이므로 DEBUG에서만 출력
-    int fresh = (strcmp(j->source, "LLM") == 0);
-    if (!fresh)
-        return;
 
     log_lock();
-    print_line_head(EG_LOG_INFO, "ALLOW", c, pi);
+    print_line_head(level, "ALLOW", c, pi);
     print_judge_summary(j);
     log_unlock();
 }
@@ -71,6 +73,28 @@ void event_action(const struct eg_conn *c, const struct eg_proc_info *pi,
     event_brief(EG_LOG_WARN, "ACTION", c, pi, msg);
 }
 
+
+/**
+ * BLOCK, REVIEW는 사람이 확인할 알림 (WARN)
+ * 새 LLM 판정 ALLOW는 INFO, 캐시 등 이미 출력한 판정의 반복은 DEBUG
+ */
+static enum eg_log_level judgement_level(const struct eg_judgement *j)
+{
+    if (j->verdict != EG_VERDICT_ALLOW)
+        return EG_LOG_WARN;
+    if (strcmp(j->source, "LLM") == 0)
+        return EG_LOG_INFO;
+    return EG_LOG_DEBUG;
+}
+
+// 기록 기준 레벨 이상이면 대시보드용 링 버퍼에 보관
+static void record(enum eg_log_level level, const char *tag,
+                   const struct eg_conn *c, const struct eg_proc_info *pi,
+                   const struct eg_judgement *j, const char *msg)
+{
+    if (level >= EG_RECORD_MIN_LEVEL)
+        event_ring_push(level, tag, c, pi, j, msg);
+}
 
 // 요약 줄과 필드 줄 (exe, user, cmdline, parent, cwd, signals, reason)
 static void print_detail(enum eg_log_level level, const struct eg_conn *c,
