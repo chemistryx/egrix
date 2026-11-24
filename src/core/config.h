@@ -37,6 +37,7 @@ struct eg_config {
     int web_port; // 대시보드 시작 포트, 사용 중이면 다음 포트 시도
     enum eg_log_level log_level;
     char log_file[PATH_MAX]; // 로그 파일 경로, 비어 있으면 파일 기록 없음
+    int syslog; // syslog 기록 여부
 };
 
 // 모든 항목을 기본값으로 초기화

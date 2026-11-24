@@ -96,6 +96,8 @@ static int apply_option(struct eg_config *out, const char *key,
         return parse_int(value, 1, 65535, &out->web_port);
     if (strcmp(key, "log_level") == 0)
         return log_parse_level(value, &out->log_level);
+    if (strcmp(key, "syslog") == 0)
+        return parse_yes_no(value, &out->syslog);
     if (strcmp(key, "log_file") == 0) {
         snprintf(out->log_file, sizeof(out->log_file), "%s", value);
         return 0;

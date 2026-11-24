@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <syslog.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -19,12 +20,27 @@
 #define EG_COLOR_MAGENTA "\033[1;35m"
 #define EG_COLOR_RESET "\033[0m"
 
+#define EG_SYSLOG_IDENT "egrixd"
+#define EG_SYSLOG_LINE_MAX 2048 // syslog 한 줄 최대 길이, 초과분은 잘림
+
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static enum eg_log_level g_level = EG_LOG_INFO;
 static FILE *g_file; // 로그 파일, 미설정 시 NULL
+static int g_syslog; // syslog 기록 여부
+static char g_sys_line[EG_SYSLOG_LINE_MAX]; // 줄바꿈 전까지 모은 syslog 줄
+static size_t g_sys_len;
+static int g_sys_priority = LOG_INFO; // 현재 줄의 syslog 우선순위
 
 static void log_line(enum eg_log_level level, const char *fmt, va_list ap);
 static void log_vprintf(const char *fmt, va_list ap);
+static void console_printf(const char *fmt, ...)
+    __attribute__((format(printf, 1, 2)));
+static void console_vprintf(const char *fmt, va_list ap);
+static void console_tag(const char *tag);
+static void syslog_printf(const char *fmt, ...)
+    __attribute__((format(printf, 1, 2)));
+static void syslog_append(const char *fmt, va_list ap);
+static int syslog_priority(enum eg_log_level level);
 static int make_parent_dir(const char *path);
 static void format_time(char *buf, size_t size);
 static const char *tag_color(const char *tag);
@@ -125,6 +141,24 @@ void log_close_file(void)
     log_unlock();
 }
 
+void log_open_syslog(void)
+{
+    openlog(EG_SYSLOG_IDENT, LOG_PID | LOG_NDELAY, LOG_DAEMON);
+    log_lock();
+    g_syslog = 1;
+    log_unlock();
+}
+
+void log_close_syslog(void)
+{
+    log_lock();
+    if (g_syslog) {
+        closelog();
+        g_syslog = 0;
+    }
+    log_unlock();
+}
+
 void log_lock(void)
 {
     pthread_mutex_lock(&g_lock);
@@ -143,20 +177,16 @@ void log_head(enum eg_log_level level)
     char ts[32];
     format_time(ts, sizeof(ts));
 
-    log_printf("[%s]", ts);
-    log_tag(log_level_name(level));
+    // syslog는 자체 시각과 우선순위를 기록하므로 화면과 파일에만 출력
+    console_printf("[%s]", ts);
+    console_tag(log_level_name(level));
+    g_sys_priority = syslog_priority(level);
 }
 
 void log_tag(const char *tag)
 {
-    // 색상 코드는 터미널에만, 파일에는 태그만 기록
-    if (use_color())
-        printf("[%s%s%s]", tag_color(tag), tag, EG_COLOR_RESET);
-    else
-        printf("[%s]", tag);
-
-    if (g_file != NULL)
-        fprintf(g_file, "[%s]", tag);
+    console_tag(tag);
+    syslog_printf("[%s]", tag);
 }
 
 void log_printf(const char *fmt, ...)
@@ -175,13 +205,32 @@ static void log_line(enum eg_log_level level, const char *fmt, va_list ap)
 
     log_lock();
     log_head(level);
-    log_printf(" ");
+    console_printf(" "); // syslog 줄은 메시지부터 시작
     log_vprintf(fmt, ap);
     log_printf("\n");
     log_unlock();
 }
 
+// 화면, 로그 파일, syslog 모두에 출력
 static void log_vprintf(const char *fmt, va_list ap)
+{
+    va_list copy;
+    va_copy(copy, ap);
+    console_vprintf(fmt, ap);
+    syslog_append(fmt, copy);
+    va_end(copy);
+}
+
+static void console_printf(const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    console_vprintf(fmt, ap);
+    va_end(ap);
+}
+
+// 화면과 로그 파일에 출력
+static void console_vprintf(const char *fmt, va_list ap)
 {
     va_list copy;
     va_copy(copy, ap);
@@ -189,6 +238,58 @@ static void log_vprintf(const char *fmt, va_list ap)
     if (g_file != NULL)
         vfprintf(g_file, fmt, copy);
     va_end(copy);
+}
+
+// 색상 코드는 터미널에만, 파일에는 태그만 기록
+static void console_tag(const char *tag)
+{
+    if (use_color())
+        printf("[%s%s%s]", tag_color(tag), tag, EG_COLOR_RESET);
+    else
+        printf("[%s]", tag);
+
+    if (g_file != NULL)
+        fprintf(g_file, "[%s]", tag);
+}
+
+static void syslog_printf(const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    syslog_append(fmt, ap);
+    va_end(ap);
+}
+
+// 줄바꿈 전까지 모았다가 줄바꿈마다 syslog 메시지 하나로 전송
+static void syslog_append(const char *fmt, va_list ap)
+{
+    if (!g_syslog)
+        return;
+
+    char text[EG_SYSLOG_LINE_MAX];
+    vsnprintf(text, sizeof(text), fmt, ap);
+
+    for (const char *p = text; *p != '\0'; p++) {
+        if (*p == '\n') {
+            g_sys_line[g_sys_len] = '\0';
+            syslog(g_sys_priority, "%s", g_sys_line);
+            g_sys_len = 0;
+            continue;
+        }
+        if (g_sys_len < sizeof(g_sys_line) - 1)
+            g_sys_line[g_sys_len++] = *p;
+    }
+}
+
+static int syslog_priority(enum eg_log_level level)
+{
+    if (level == EG_LOG_DEBUG)
+        return LOG_DEBUG;
+    if (level == EG_LOG_INFO)
+        return LOG_INFO;
+    if (level == EG_LOG_WARN)
+        return LOG_WARNING;
+    return LOG_ERR;
 }
 
 // path의 상위 디렉터리가 없으면 생성 (한 단계만), 이미 있으면 0

@@ -5,6 +5,7 @@
  * 설정한 레벨 미만의 로그는 출력하지 않음 (기본 INFO)
  * 터미널 출력 시에만 태그 색상 적용
  * 로그 파일을 열면 같은 줄을 색상 없이 파일에도 기록
+ * syslog를 켜면 시각과 레벨을 뺀 같은 줄을 레벨에 맞는 우선순위로 기록
  */
 #ifndef EGRIX_LOGGER_H
 #define EGRIX_LOGGER_H
@@ -49,6 +50,10 @@ int log_open_file(const char *path);
 // 로그 파일 닫기, 열린 파일이 없으면 무시
 void log_close_file(void);
 
+// syslog 기록 시작 (ident "egrixd", facility daemon)
+void log_open_syslog(void);
+void log_close_syslog(void);
+
 /**
  * 여러 줄 출력용 잠금 (event.c 상세 블록 등)
  * 잠금 상태에서 log_head로 줄 시작 부분 출력 후 이어서 log_printf
@@ -62,7 +67,7 @@ void log_head(enum eg_log_level level);
 // 이벤트 종류 "[BLOCK]" 출력 (터미널이면 색상), log_lock 상태에서 호출
 void log_tag(const char *tag);
 
-// 표준 출력과 로그 파일에 함께 출력, log_lock 상태에서 호출
+// 표준 출력, 로그 파일, syslog에 함께 출력, log_lock 상태에서 호출
 void log_printf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
 #endif // EGRIX_LOGGER_H
