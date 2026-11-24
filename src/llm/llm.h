@@ -50,7 +50,4 @@ int llm_judge(const struct eg_conn *c, const struct eg_proc_info *pi,
  */
 void llm_usage(long *calls, long *input_tokens, long *output_tokens);
 
-// 판정 요청 본문 생성 (테스트 확인용), 호출자가 free
-char *llm_build_body(const struct eg_conn *c, const struct eg_proc_info *pi);
-
 #endif // EGRIX_LLM_H

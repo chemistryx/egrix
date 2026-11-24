@@ -66,6 +66,8 @@ static long g_input_tokens;
 static long g_output_tokens;
 
 static int load_key(const char *path);
+static char *build_body(const struct eg_conn *c,
+                        const struct eg_proc_info *pi);
 static json_object *build_input(const struct eg_conn *c,
                                 const struct eg_proc_info *pi);
 static json_object *build_schema(void);
@@ -120,7 +122,7 @@ int llm_judge(const struct eg_conn *c, const struct eg_proc_info *pi,
     memset(out, 0, sizeof(*out));
     snprintf(out->source, sizeof(out->source), "LLM");
 
-    char *body = llm_build_body(c, pi);
+    char *body = build_body(c, pi);
     if (body == NULL) {
         snprintf(out->reason, sizeof(out->reason), "request build failed");
         return -1;
@@ -160,32 +162,6 @@ void llm_usage(long *calls, long *input_tokens, long *output_tokens)
     pthread_mutex_unlock(&g_usage_lock);
 }
 
-char *llm_build_body(const struct eg_conn *c, const struct eg_proc_info *pi)
-{
-    json_object *input = build_input(c, pi);
-    const char *input_str =
-        json_object_to_json_string_ext(input, JSON_C_TO_STRING_PLAIN);
-
-    json_object *req = json_object_new_object();
-    json_object_object_add(req, "model", json_object_new_string(g_model));
-
-    if (g_api == EG_LLM_API_RESPONSES) {
-        json_object_object_add(req, "instructions",
-                               json_object_new_string(SYSTEM_PROMPT));
-        json_object_object_add(req, "input",
-                               json_object_new_string(input_str));
-        add_format_responses(req);
-    } else {
-        add_format_chat(req, input_str);
-    }
-
-    char *body = strdup(
-        json_object_to_json_string_ext(req, JSON_C_TO_STRING_PLAIN));
-    json_object_put(req);
-    json_object_put(input);
-    return body;
-}
-
 
 // 키 파일 첫 줄 읽기, 끝의 공백과 줄바꿈 제거
 static int load_key(const char *path)
@@ -209,6 +185,34 @@ static int load_key(const char *path)
                      g_api_key[n - 1] == ' '))
         g_api_key[--n] = '\0';
     return (n > 0) ? 0 : -1;
+}
+
+// 판정 요청 본문 JSON 문자열 생성, 호출자가 free
+static char *build_body(const struct eg_conn *c,
+                        const struct eg_proc_info *pi)
+{
+    json_object *input = build_input(c, pi);
+    const char *input_str =
+        json_object_to_json_string_ext(input, JSON_C_TO_STRING_PLAIN);
+
+    json_object *req = json_object_new_object();
+    json_object_object_add(req, "model", json_object_new_string(g_model));
+
+    if (g_api == EG_LLM_API_RESPONSES) {
+        json_object_object_add(req, "instructions",
+                               json_object_new_string(SYSTEM_PROMPT));
+        json_object_object_add(req, "input",
+                               json_object_new_string(input_str));
+        add_format_responses(req);
+    } else {
+        add_format_chat(req, input_str);
+    }
+
+    char *body = strdup(
+        json_object_to_json_string_ext(req, JSON_C_TO_STRING_PLAIN));
+    json_object_put(req);
+    json_object_put(input);
+    return body;
 }
 
 /**
