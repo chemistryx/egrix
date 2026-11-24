@@ -1,7 +1,6 @@
 # Build outputs
-egrix-scan
+build/
 egrixd
-*.o
 
 # API Key
 *.key
