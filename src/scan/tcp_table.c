@@ -1,4 +1,3 @@
-// /proc/net/tcp{,6} 파싱과 아웃바운드 판별
 #include "scan/tcp_table.h"
 
 #include <arpa/inet.h>

@@ -1,4 +1,3 @@
-// 스레드 간 메시지 큐
 #include "core/queue.h"
 
 #include <stdlib.h>

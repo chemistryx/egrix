@@ -1,4 +1,3 @@
-// 프로세스 트리 kill, nft 목적지 차단
 #include "respond/responder.h"
 #include "scan/procfs.h"
 

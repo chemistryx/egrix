@@ -1,4 +1,3 @@
-// 판정 엔진 스레드 (LLM 워커, 대응기)
 #include "core/engine.h"
 #include "core/event.h"
 #include "core/queue.h"

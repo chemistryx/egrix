@@ -1,4 +1,3 @@
-// 프로세스 정보 수집과 리버스 셸 신호 판별
 #include "scan/proc_info.h"
 #include "scan/procfs.h"
 

@@ -1,4 +1,3 @@
-// LLM 전송 전 cmdline 비밀 정보 마스킹
 #include "llm/mask.h"
 
 #include <ctype.h>

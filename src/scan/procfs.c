@@ -1,4 +1,3 @@
-// /proc 읽기 공통 보조 함수
 #include "scan/procfs.h"
 
 #include <ctype.h>

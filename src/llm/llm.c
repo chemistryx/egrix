@@ -1,4 +1,3 @@
-// OpenAI API 연결 판정
 #include "llm/llm.h"
 #include "core/logger.h"
 #include "llm/mask.h"

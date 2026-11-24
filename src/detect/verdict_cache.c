@@ -1,4 +1,3 @@
-// LLM 판정 캐시
 #include "detect/verdict_cache.h"
 
 #include <pthread.h>

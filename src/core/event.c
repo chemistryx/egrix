@@ -1,4 +1,3 @@
-// 판정, 대응 이벤트 출력
 #include "core/event.h"
 #include "core/logger.h"
 #include "llm/mask.h"

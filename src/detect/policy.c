@@ -1,4 +1,3 @@
-// 정책 파일 로드와 허용 목록 조회
 #include "detect/policy.h"
 #include "core/logger.h"
 
