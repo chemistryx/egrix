@@ -1,6 +1,7 @@
 /**
  * 경로별 요청 처리 (API 계층)
- * 경로: GET / (대시보드), GET /api/status (데몬 상태)
+ * 경로: GET / (대시보드), GET /api/status (데몬 상태),
+ *   GET /api/connections (현재 아웃바운드 연결과 판정)
  * /api/ 응답 형식: 성공 {"status": true, "data": {...}},
  *   실패 {"status": false, "error": "Not Found"}
  * 비 API 경로의 오류는 텍스트 응답

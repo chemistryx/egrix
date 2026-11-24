@@ -1,4 +1,5 @@
 #include "web/router.h"
+#include "core/conn_state.h"
 
 #include <json-c/json.h>
 #include <stdio.h>
@@ -27,10 +28,14 @@ static int send_error(int fd, const char *path, int status,
                       const char *allow);
 static int handle_index(int fd, const struct eg_http_request *req);
 static int handle_status(int fd, const struct eg_http_request *req);
+static int handle_connections(int fd, const struct eg_http_request *req);
+static json_object *conn_entry_json(const struct eg_conn_entry *e);
+static json_object *iso_time(time_t t);
 
 static const struct route ROUTES[] = {
     { "GET", "/", handle_index },
     { "GET", "/api/status", handle_status },
+    { "GET", "/api/connections", handle_connections },
 };
 
 
@@ -136,4 +141,62 @@ static int handle_status(int fd, const struct eg_http_request *req)
     json_object_object_add(data, "uptime_sec",
                            json_object_new_int64(time(NULL) - g_started));
     return send_api_ok(fd, data);
+}
+
+/**
+ * GET /api/connections, data: [{연결, 프로세스, 판정}, ...]
+ * 읽기 잠금 안에서는 JSON 생성만 하고 전송은 잠금 해제 후
+ */
+static int handle_connections(int fd, const struct eg_http_request *req)
+{
+    (void)req;
+    json_object *list = json_object_new_array();
+
+    conn_state_rdlock();
+    int n;
+    const struct eg_conn_entry *entries = conn_state_list(&n);
+    for (int i = 0; i < n; i++)
+        json_object_array_add(list, conn_entry_json(&entries[i]));
+    conn_state_unlock();
+
+    return send_api_ok(fd, list);
+}
+
+static json_object *conn_entry_json(const struct eg_conn_entry *e)
+{
+    char local[INET6_ADDRSTRLEN + 8];
+    char remote[INET6_ADDRSTRLEN + 8];
+    const struct eg_conn *c = &e->conn;
+    eg_fmt_endpoint(c->family, &c->laddr, c->lport, local, sizeof(local));
+    eg_fmt_endpoint(c->family, &c->raddr, c->rport, remote, sizeof(remote));
+
+    const struct eg_judgement *j = &e->judgement;
+    json_object *obj = json_object_new_object();
+    json_object_object_add(obj, "pid", json_object_new_int(e->pid));
+    json_object_object_add(obj, "process", json_object_new_string(e->comm));
+    json_object_object_add(obj, "user", json_object_new_string(e->user));
+    json_object_object_add(obj, "exe", json_object_new_string(e->exe));
+    json_object_object_add(obj, "local", json_object_new_string(local));
+    json_object_object_add(obj, "remote", json_object_new_string(remote));
+    json_object_object_add(obj, "verdict",
+                           json_object_new_string(eg_verdict_str(j->verdict)));
+    json_object_object_add(obj, "source", json_object_new_string(j->source));
+    json_object_object_add(obj, "confidence",
+                           json_object_new_double(j->confidence));
+    json_object_object_add(obj, "category",
+                           json_object_new_string(j->category));
+    json_object_object_add(obj, "signals", json_object_new_string(j->signals));
+    json_object_object_add(obj, "reason", json_object_new_string(j->reason));
+    json_object_object_add(obj, "first_seen", iso_time(e->first_seen));
+    return obj;
+}
+
+// ISO 8601 로컬 시각 문자열 "2026-11-24T21:30:00"
+static json_object *iso_time(time_t t)
+{
+    struct tm tm;
+    char buf[32];
+    localtime_r(&t, &tm);
+    strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%S", &tm);
+    return json_object_new_string(buf);
 }
