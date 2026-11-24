@@ -28,6 +28,7 @@ enum eg_llm_api {
 };
 
 struct eg_config {
+    int daemon; // 백그라운드 실행 여부 (dry-run 제외)
     char pid_file[PATH_MAX]; // 중복 실행 방지 잠금 파일 (dry-run 제외)
     char policy_file[PATH_MAX];
     int block_timeout; // nft 차단 유지 시간 (초)

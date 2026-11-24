@@ -75,6 +75,8 @@ static int parse_line(char *line, struct eg_config *out)
 static int apply_option(struct eg_config *out, const char *key,
                         const char *value)
 {
+    if (strcmp(key, "daemon") == 0)
+        return parse_yes_no(value, &out->daemon);
     if (strcmp(key, "pid_file") == 0) {
         snprintf(out->pid_file, sizeof(out->pid_file), "%s", value);
         return 0;
