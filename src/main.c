@@ -1,11 +1,15 @@
 /**
- * egrixd: 아웃바운드 연결 감시 (설정 daemon yes이면 백그라운드 실행)
- * egrixd [-c 설정 파일] [-n] [-d]
- * -n: dry-run, 판정을 화면에만 출력 (root 불필요)
- *   kill, nft, PID 파일, 로그 파일, syslog 미사용
- * -d: DEBUG 레벨로 출력 (설정 파일의 log_level 무시)
- * API 키 파일(설정 api_key_file)이 없거나 읽을 수 없으면 LLM 없이 실행
- * SIGHUP: 정책 파일 다시 읽기
+ * egrixd entrypoint
+ * 사용법: egrixd [-c 설정 파일] [-d] [-v]
+ *   -c: 설정 파일 경로 (기본 conf/egrixd.conf)
+ *   -d: dry-run, 판정 결과를 화면에만 출력하고 대응하지 않음 (root 불필요)
+ *       kill, nft, PID 파일, 로그 파일, syslog, 백그라운드 실행 모두 미사용
+ *   -v: DEBUG 레벨까지 출력 (설정 파일의 log_level 무시)
+ * OpenAI API 키 파일(설정 api_key_file)이 없거나 읽을 수 없으면 LLM 없이 실행
+ *   (리버스 셸 차단과 허용 목록만 동작, 그 외 연결은 PENDING으로 출력)
+ * 시그널
+ *   SIGINT, SIGTERM: 정상 종료 (nft 차단 규칙 삭제)
+ *   SIGHUP: 재시작 없이 정책 파일(policy_file)을 다시 읽어 허용 목록 갱신
  */
 #include "core/config.h"
 #include "core/daemon.h"
@@ -38,7 +42,7 @@ static volatile sig_atomic_t g_reload; // SIGHUP 수신, 다음 스캔 전에 �
 static int g_dry_run;
 static int g_use_llm;
 
-static int setup(const char *config_path, int debug);
+static int setup(const char *config_path, int verbose);
 static int load_settings(const char *config_path);
 static int start_daemon(void);
 static int open_logs(void);
@@ -57,27 +61,27 @@ static void sleep_ms(int ms);
 int main(int argc, char **argv)
 {
     const char *config_path = EG_DEFAULT_CONFIG;
-    int debug = 0;
+    int verbose = 0;
     int opt;
 
-    while ((opt = getopt(argc, argv, "c:ndh")) != -1) {
+    while ((opt = getopt(argc, argv, "c:dvh")) != -1) {
         if (opt == 'c') {
             config_path = optarg;
             continue;
         }
-        if (opt == 'n') {
+        if (opt == 'd') {
             g_dry_run = 1;
             continue;
         }
-        if (opt == 'd') {
-            debug = 1;
+        if (opt == 'v') {
+            verbose = 1;
             continue;
         }
-        fprintf(stderr, "usage: %s [-c config] [-n] [-d]\n", argv[0]);
+        fprintf(stderr, "usage: %s [-c config] [-d] [-v]\n", argv[0]);
         return (opt == 'h') ? 0 : 2;
     }
 
-    if (setup(config_path, debug) < 0)
+    if (setup(config_path, verbose) < 0)
         return 1;
     if (start_threads() < 0) {
         log_error("engine start failed");
@@ -109,7 +113,7 @@ int main(int argc, char **argv)
 }
 
 
-static int setup(const char *config_path, int debug)
+static int setup(const char *config_path, int verbose)
 {
     struct sigaction sa;
     memset(&sa, 0, sizeof(sa));
@@ -123,10 +127,10 @@ static int setup(const char *config_path, int debug)
 
     if (load_settings(config_path) < 0)
         return -1;
-    log_set_level(debug ? EG_LOG_DEBUG : g_config.log_level);
+    log_set_level(verbose ? EG_LOG_DEBUG : g_config.log_level);
 
     if (!g_dry_run && geteuid() != 0) {
-        log_error("root required (use -n for dry-run)");
+        log_error("root required (use -d for dry-run)");
         return -1;
     }
     if (g_config.daemon && start_daemon() < 0)
