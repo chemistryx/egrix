@@ -1,8 +1,12 @@
 #include "web/router.h"
 #include "core/conn_state.h"
+#include "core/event_ring.h"
+#include "core/logger.h"
 
+#include <ctype.h>
 #include <json-c/json.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -19,6 +23,7 @@ struct route {
 };
 
 static time_t g_started;
+static struct eg_event_record g_events[EG_EVENT_RING_SIZE]; // 웹 스레드 전용
 
 static const struct route *find_route(const char *path);
 static int is_api_path(const char *path);
@@ -31,11 +36,17 @@ static int handle_status(int fd, const struct eg_http_request *req);
 static int handle_connections(int fd, const struct eg_http_request *req);
 static json_object *conn_entry_json(const struct eg_conn_entry *e);
 static json_object *iso_time(time_t t);
+static int handle_events(int fd, const struct eg_http_request *req);
+static int parse_since(const char *query, uint64_t *out);
+static json_object *event_json(const struct eg_event_record *r);
+static void add_judgement_fields(json_object *obj,
+                                 const struct eg_judgement *j);
 
 static const struct route ROUTES[] = {
     { "GET", "/", handle_index },
     { "GET", "/api/status", handle_status },
     { "GET", "/api/connections", handle_connections },
+    { "GET", "/api/events", handle_events },
 };
 
 
@@ -170,7 +181,6 @@ static json_object *conn_entry_json(const struct eg_conn_entry *e)
     eg_fmt_endpoint(c->family, &c->laddr, c->lport, local, sizeof(local));
     eg_fmt_endpoint(c->family, &c->raddr, c->rport, remote, sizeof(remote));
 
-    const struct eg_judgement *j = &e->judgement;
     json_object *obj = json_object_new_object();
     json_object_object_add(obj, "pid", json_object_new_int(e->pid));
     json_object_object_add(obj, "process", json_object_new_string(e->comm));
@@ -178,15 +188,7 @@ static json_object *conn_entry_json(const struct eg_conn_entry *e)
     json_object_object_add(obj, "exe", json_object_new_string(e->exe));
     json_object_object_add(obj, "local", json_object_new_string(local));
     json_object_object_add(obj, "remote", json_object_new_string(remote));
-    json_object_object_add(obj, "verdict",
-                           json_object_new_string(eg_verdict_str(j->verdict)));
-    json_object_object_add(obj, "source", json_object_new_string(j->source));
-    json_object_object_add(obj, "confidence",
-                           json_object_new_double(j->confidence));
-    json_object_object_add(obj, "category",
-                           json_object_new_string(j->category));
-    json_object_object_add(obj, "signals", json_object_new_string(j->signals));
-    json_object_object_add(obj, "reason", json_object_new_string(j->reason));
+    add_judgement_fields(obj, &e->judgement);
     json_object_object_add(obj, "first_seen", iso_time(e->first_seen));
     return obj;
 }
@@ -199,4 +201,79 @@ static json_object *iso_time(time_t t)
     localtime_r(&t, &tm);
     strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%S", &tm);
     return json_object_new_string(buf);
+}
+
+/**
+ * GET /api/events?since=N, data: {"last_id": M, "events": [...]}
+ * since가 없으면 남아 있는 전체, 다음 조회는 since=last_id
+ */
+static int handle_events(int fd, const struct eg_http_request *req)
+{
+    uint64_t since = 0;
+    if (parse_since(req->query, &since) < 0)
+        return send_api_error(fd, 400, NULL);
+
+    int n = event_ring_read_since(since, g_events, EG_EVENT_RING_SIZE);
+    uint64_t last_id = (n > 0) ? g_events[n - 1].id : since;
+
+    json_object *list = json_object_new_array();
+    for (int i = 0; i < n; i++)
+        json_object_array_add(list, event_json(&g_events[i]));
+
+    json_object *data = json_object_new_object();
+    json_object_object_add(data, "last_id", json_object_new_int64(
+                                                (int64_t)last_id));
+    json_object_object_add(data, "events", list);
+    return send_api_ok(fd, data);
+}
+
+// since 쿼리 해석, 없으면 0, 숫자가 아니면 -1
+static int parse_since(const char *query, uint64_t *out)
+{
+    char value[32];
+    if (http_query_get(query, "since", value, sizeof(value)) < 0)
+        return 0;
+
+    if (value[0] == '\0')
+        return -1;
+    for (const char *p = value; *p != '\0'; p++) {
+        if (!isdigit((unsigned char)*p))
+            return -1;
+    }
+    *out = strtoull(value, NULL, 10);
+    return 0;
+}
+
+static json_object *event_json(const struct eg_event_record *r)
+{
+    json_object *obj = json_object_new_object();
+    json_object_object_add(obj, "id", json_object_new_int64((int64_t)r->id));
+    json_object_object_add(obj, "time", iso_time(r->time));
+    json_object_object_add(obj, "level",
+                           json_object_new_string(log_level_name(r->level)));
+    json_object_object_add(obj, "tag", json_object_new_string(r->tag));
+    json_object_object_add(obj, "pid", json_object_new_int(r->pid));
+    json_object_object_add(obj, "process", json_object_new_string(r->comm));
+    json_object_object_add(obj, "user", json_object_new_string(r->user));
+    json_object_object_add(obj, "exe", json_object_new_string(r->exe));
+    json_object_object_add(obj, "remote", json_object_new_string(r->remote));
+    json_object_object_add(obj, "message", json_object_new_string(r->message));
+
+    if (r->has_judgement)
+        add_judgement_fields(obj, &r->judgement);
+    return obj;
+}
+
+static void add_judgement_fields(json_object *obj,
+                                 const struct eg_judgement *j)
+{
+    json_object_object_add(obj, "verdict",
+                           json_object_new_string(eg_verdict_str(j->verdict)));
+    json_object_object_add(obj, "source", json_object_new_string(j->source));
+    json_object_object_add(obj, "confidence",
+                           json_object_new_double(j->confidence));
+    json_object_object_add(obj, "category",
+                           json_object_new_string(j->category));
+    json_object_object_add(obj, "signals", json_object_new_string(j->signals));
+    json_object_object_add(obj, "reason", json_object_new_string(j->reason));
 }

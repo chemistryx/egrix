@@ -92,6 +92,27 @@ int http_send_error(int fd, int status, const char *allow)
                              (size_t)n);
 }
 
+int http_query_get(const char *query, const char *key, char *out,
+                   size_t size)
+{
+    size_t key_len = strlen(key);
+    const char *p = query;
+
+    while (*p != '\0') {
+        size_t pair_len = strcspn(p, "&");
+        if (pair_len > key_len && strncmp(p, key, key_len) == 0 &&
+            p[key_len] == '=') {
+            size_t value_len = pair_len - key_len - 1;
+            snprintf(out, size, "%.*s", (int)value_len, p + key_len + 1);
+            return 0;
+        }
+        p += pair_len;
+        if (*p == '&')
+            p++;
+    }
+    return -1;
+}
+
 const char *http_status_text(int status)
 {
     switch (status) {

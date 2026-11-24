@@ -58,6 +58,14 @@ int http_send_headers(int fd, int status, const char *content_type,
  */
 int http_send_error(int fd, int status, const char *allow);
 
+/**
+ * 쿼리 문자열("since=120&x=1")에서 key의 값을 out에 복사
+ * URL 디코딩 미지원 (숫자, 영문 값 전용)
+ * 반환값: 찾으면 0, 없으면 -1
+ */
+int http_query_get(const char *query, const char *key, char *out,
+                   size_t size);
+
 // 상태 코드의 문구 (예: 404 -> "Not Found")
 const char *http_status_text(int status);
 
