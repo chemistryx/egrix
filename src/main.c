@@ -1,7 +1,8 @@
 /**
  * egrixd: 아웃바운드 연결 감시 (포그라운드 + 스레드)
  * egrixd [-c 설정 파일] [-k API 키 파일] [-n] [-d]
- * -n: dry-run, 판정만 출력하고 kill, nft, PID 파일 미사용 (root 불필요)
+ * -n: dry-run, 판정을 화면에만 출력 (root 불필요)
+ *   kill, nft, PID 파일, 로그 파일, syslog 미사용
  * -d: DEBUG 레벨로 출력 (설정 파일의 log_level 무시)
  * 키 파일이 없으면 LLM 없이 실행 (미판정 연결은 PENDING 출력만)
  */
@@ -162,9 +163,12 @@ static int load_settings(const char *config_path)
     return 0;
 }
 
-// 설정에 따라 로그 파일과 syslog 열기
+// 설정에 따라 로그 파일과 syslog 열기, dry-run은 화면에만 출력
 static int open_logs(void)
 {
+    if (g_dry_run)
+        return 0;
+
     const char *log_file = g_config.log_file;
     if (log_file[0] != '\0' && log_open_file(log_file) < 0) {
         log_error("log file %s: %s", log_file, strerror(errno));
