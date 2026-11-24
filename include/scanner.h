@@ -1,7 +1,7 @@
 /**
  * /proc 기반 TCP 연결 수집과 프로세스 정보 조회
  * 반환값: 성공 0, 실패 -1
- * eg_conn_table, eg_inode_map은 크기가 커서 static 또는 malloc 할당 필요
+ * eg_conn_table, eg_inode_map은 크기 문제로 static 또는 malloc 할당 필요
  */
 #ifndef EGRIX_SCANNER_H
 #define EGRIX_SCANNER_H

@@ -158,7 +158,7 @@ static void print_stdio_flags(const struct eg_proc_info *pi,
     if (!pi->stdio_is_socket && shell != 1)
         return;
 
-    // stdio가 바로 이 TCP 연결인지 확인 (유닉스 소켓쌍 제외)
+    // stdio 소켓과 해당 TCP 연결의 일치 여부 확인 (유닉스 소켓쌍 제외)
     int fd0_on_conn = (pi->stdio_inode[0] == conn_inode);
     int fd1_on_conn = (pi->stdio_inode[1] == conn_inode);
     int stdio_on_conn = (fd0_on_conn && fd1_on_conn);

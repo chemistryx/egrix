@@ -78,7 +78,7 @@ static int parse_line(const char *line, struct eg_conn_table *out)
     unsigned int lport, rport, st, uid;
     unsigned long inode;
 
-    // %* 필드는 읽고 버림
+    // %* 필드는 값 저장 없이 건너뜀
     int n = sscanf(line,
                    " %*d:" // sl
                    " %32[0-9A-Fa-f]:%X" // local_address
@@ -90,7 +90,7 @@ static int parse_line(const char *line, struct eg_conn_table *out)
     if (n != 7)
         return -1;
 
-    // %X 값이 곧 포트, ntohs 금지
+    // %X 값이 포트 번호 그대로, ntohs 금지
     if (st == EG_TCP_LISTEN) {
         add_listen_port(out, (uint16_t)lport);
         return 0;
