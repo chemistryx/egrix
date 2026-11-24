@@ -12,6 +12,7 @@ static int set_block_timeout(struct eg_policy *out, const char *value);
 static int set_llm_option(struct eg_policy *out, const char *key,
                           const char *value);
 static int parse_yes_no(const char *value, int *out);
+static int set_web_port(struct eg_policy *out, const char *value);
 
 
 int policy_load(const char *path, struct eg_policy *out)
@@ -27,6 +28,7 @@ int policy_load(const char *path, struct eg_policy *out)
     out->llm_api = EG_LLM_API_RESPONSES;
     out->llm_threshold = EG_DEFAULT_LLM_THRESHOLD;
     out->hold_pending = 0;
+    out->web_port = EG_DEFAULT_WEB_PORT;
 
     char line[1024];
     int lineno = 0;
@@ -80,6 +82,8 @@ static int parse_line(char *line, struct eg_policy *out)
         return set_llm_option(out, key, arg1);
     if (strcmp(key, "hold_pending") == 0 && n == 2)
         return parse_yes_no(arg1, &out->hold_pending);
+    if (strcmp(key, "web_port") == 0 && n == 2)
+        return set_web_port(out, arg1);
     return -1;
 }
 
@@ -155,5 +159,16 @@ static int parse_yes_no(const char *value, int *out)
         *out = 0;
     else
         return -1;
+    return 0;
+}
+
+static int set_web_port(struct eg_policy *out, const char *value)
+{
+    char *end;
+    long port = strtol(value, &end, 10);
+    if (*end != '\0' || port < 1 || port > 65535)
+        return -1;
+
+    out->web_port = (int)port;
     return 0;
 }

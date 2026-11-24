@@ -8,13 +8,14 @@
 #include <stdint.h>
 
 #define EG_WEB_ADDR "127.0.0.1"
-#define EG_WEB_PORT 7749
+#define EG_WEB_PORT_TRIES 10 // 시작 포트부터 시도할 포트 수
 #define EG_WEB_POLL_MS 500 // 종료 요청 확인 주기
 #define EG_WEB_MAX_REQUEST 8192
 
 /**
  * 수신 소켓 생성 후 웹 스레드 시작
- * 반환값: 사용 포트, 실패 시 -1
+ * port가 사용 중이면 port+1부터 EG_WEB_PORT_TRIES개까지 차례로 시도
+ * 반환값: 실제 사용 포트, 실패 시 -1
  */
 int web_start(const char *addr, uint16_t port);
 

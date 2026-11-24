@@ -1,6 +1,7 @@
 #include "web/web.h"
 #include "web/http.h"
 
+#include <errno.h>
 #include <poll.h>
 #include <pthread.h>
 #include <string.h>
@@ -17,8 +18,18 @@ static void handle_client(int fd);
 
 int web_start(const char *addr, uint16_t port)
 {
-    g_listen_fd = http_listen(addr, port);
-    if (g_listen_fd < 0)
+    int bound = -1;
+
+    for (int i = 0; i < EG_WEB_PORT_TRIES && port + i <= 65535; i++) {
+        g_listen_fd = http_listen(addr, (uint16_t)(port + i));
+        if (g_listen_fd >= 0) {
+            bound = port + i;
+            break;
+        }
+        if (errno != EADDRINUSE)
+            return -1; // 권한 부족 등 포트를 바꿔도 해결되지 않는 오류
+    }
+    if (bound < 0)
         return -1;
 
     g_stop = 0;
@@ -27,7 +38,7 @@ int web_start(const char *addr, uint16_t port)
         g_listen_fd = -1;
         return -1;
     }
-    return port;
+    return bound;
 }
 
 void web_stop(void)

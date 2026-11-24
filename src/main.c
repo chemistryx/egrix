@@ -113,8 +113,8 @@ int main(int argc, char **argv)
     if (g_web_port > 0)
         printf("dashboard: http://%s:%d\n", EG_WEB_ADDR, g_web_port);
     else
-        fprintf(stderr, "egrixd: web server on %s:%d failed, dashboard off\n",
-                EG_WEB_ADDR, EG_WEB_PORT);
+        fprintf(stderr, "egrixd: no free port from %d, dashboard off\n",
+                g_policy.web_port);
     fflush(stdout);
 
     while (!g_stop) {
@@ -177,7 +177,7 @@ static int start_threads(void)
 
     int rc = engine_start(&g_policy, g_dry_run, g_use_llm);
     if (rc == 0)
-        g_web_port = web_start(EG_WEB_ADDR, EG_WEB_PORT);
+        g_web_port = web_start(EG_WEB_ADDR, (uint16_t)g_policy.web_port);
 
     pthread_sigmask(SIG_SETMASK, &old, NULL);
     return rc;
