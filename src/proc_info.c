@@ -1,6 +1,6 @@
 // 프로세스 정보 수집과 리버스 셸 신호 판별
+#include "proc_info.h"
 #include "procfs.h"
-#include "scanner.h"
 
 #include <pwd.h>
 #include <stdio.h>

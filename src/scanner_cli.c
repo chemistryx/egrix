@@ -4,7 +4,9 @@
  * egrix-scan -a: ESTABLISHED 전체 출력 (ss 비교용)
  * 다른 사용자 프로세스 조회 시 root 권한 필요
  */
-#include "scanner.h"
+#include "inode_map.h"
+#include "proc_info.h"
+#include "tcp_table.h"
 
 #include <stdio.h>
 #include <stdlib.h>

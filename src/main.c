@@ -4,9 +4,11 @@
  * -n: dry-run, 판정만 출력하고 kill, nft 미실행 (root 불필요)
  */
 #include "detector.h"
+#include "inode_map.h"
 #include "policy.h"
+#include "proc_info.h"
 #include "responder.h"
-#include "scanner.h"
+#include "tcp_table.h"
 
 #include <signal.h>
 #include <stdio.h>

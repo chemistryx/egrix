@@ -6,8 +6,10 @@
 #ifndef EGRIX_DETECTOR_H
 #define EGRIX_DETECTOR_H
 
+#include "inode_map.h"
 #include "policy.h"
-#include "scanner.h"
+#include "proc_info.h"
+#include "tcp_table.h"
 
 #define EG_MAX_HOLDERS 64 // 소켓 하나를 공유하는 최대 pid 수
 
