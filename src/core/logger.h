@@ -4,7 +4,7 @@
  * 연결 이벤트(event.c)와 같은 형식, 같은 출력 잠금 사용
  * 설정한 레벨 미만의 로그는 출력하지 않음 (기본 INFO)
  * 터미널 출력 시에만 태그 색상 적용
- * 5단계에서 syslog, 파일 출력으로 확장 예정
+ * 로그 파일을 열면 같은 줄을 색상 없이 파일에도 기록
  */
 #ifndef EGRIX_LOGGER_H
 #define EGRIX_LOGGER_H
@@ -40,8 +40,18 @@ void log_warn(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 void log_error(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
 /**
+ * 로그 파일을 추가 모드로 열고 이후 출력을 함께 기록
+ * 상위 디렉터리가 없으면 한 단계만 생성 (예: /var/log/egrix)
+ * 반환값: 성공 0, 실패 -1 (errno 유지)
+ */
+int log_open_file(const char *path);
+
+// 로그 파일 닫기, 열린 파일이 없으면 무시
+void log_close_file(void);
+
+/**
  * 여러 줄 출력용 잠금 (event.c 상세 블록 등)
- * 잠금 상태에서 log_head로 줄 시작 부분 출력 후 이어서 printf
+ * 잠금 상태에서 log_head로 줄 시작 부분 출력 후 이어서 log_printf
  */
 void log_lock(void);
 void log_unlock(void);
@@ -51,5 +61,8 @@ void log_head(enum eg_log_level level);
 
 // 이벤트 종류 "[BLOCK]" 출력 (터미널이면 색상), log_lock 상태에서 호출
 void log_tag(const char *tag);
+
+// 표준 출력과 로그 파일에 함께 출력, log_lock 상태에서 호출
+void log_printf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
 #endif // EGRIX_LOGGER_H

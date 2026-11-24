@@ -37,7 +37,7 @@ void event_brief(enum eg_log_level level, const char *tag,
 
     log_lock();
     print_line_head(level, tag, c, pi);
-    printf("%s\n", msg);
+    log_printf("%s\n", msg);
     log_unlock();
 }
 
@@ -136,7 +136,7 @@ static void print_line_head(enum eg_log_level level, const char *tag,
 
     log_head(level);
     log_tag(tag);
-    printf(" %s(%d) -> %s | ", pi->comm, (int)pi->pid, remote);
+    log_printf(" %s(%d) -> %s | ", pi->comm, (int)pi->pid, remote);
 }
 
 /**
@@ -145,14 +145,14 @@ static void print_line_head(enum eg_log_level level, const char *tag,
  */
 static void print_judge_summary(const struct eg_judgement *j)
 {
-    printf("%s", j->source);
+    log_printf("%s", j->source);
     if (strcmp(j->source, "rule") != 0)
-        printf(" conf=%.2f", j->confidence);
+        log_printf(" conf=%.2f", j->confidence);
     if (j->category[0] != '\0')
-        printf(" type=%s", j->category);
+        log_printf(" type=%s", j->category);
     if (j->downgraded)
-        printf(" (low-confidence block)");
-    putchar('\n');
+        log_printf(" (low-confidence block)");
+    log_printf("\n");
 }
 
 /**
@@ -162,7 +162,7 @@ static void print_judge_summary(const struct eg_judgement *j)
 static void print_field(const char *label, const char *value)
 {
     const int indent = (int)strlen(EG_LABEL_INDENT) + EG_LABEL_WIDTH;
-    printf("%s%-*s", EG_LABEL_INDENT, EG_LABEL_WIDTH, label);
+    log_printf("%s%-*s", EG_LABEL_INDENT, EG_LABEL_WIDTH, label);
 
     int col = indent;
     const char *p = value;
@@ -171,22 +171,22 @@ static void print_field(const char *label, const char *value)
         int at_line_start = (col == indent);
 
         if (!at_line_start && col + 1 + (int)word > EG_LOG_WIDTH) {
-            printf("\n%*s", indent, "");
+            log_printf("\n%*s", indent, "");
             col = indent;
             at_line_start = 1;
         }
         if (!at_line_start) {
-            putchar(' ');
+            log_printf(" ");
             col++;
         }
 
-        printf("%.*s", (int)word, p);
+        log_printf("%.*s", (int)word, p);
         col += (int)word;
         p += word;
         while (*p == ' ')
             p++;
     }
-    putchar('\n');
+    log_printf("\n");
 }
 
 // "  parent   bash <- sshd <- sshd"

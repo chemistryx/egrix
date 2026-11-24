@@ -1,9 +1,13 @@
 #include "core/logger.h"
 
+#include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
 #include <pthread.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -17,8 +21,11 @@
 
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static enum eg_log_level g_level = EG_LOG_INFO;
+static FILE *g_file; // 로그 파일, 미설정 시 NULL
 
 static void log_line(enum eg_log_level level, const char *fmt, va_list ap);
+static void log_vprintf(const char *fmt, va_list ap);
+static int make_parent_dir(const char *path);
 static void format_time(char *buf, size_t size);
 static const char *tag_color(const char *tag);
 static int use_color(void);
@@ -85,6 +92,39 @@ void log_error(const char *fmt, ...)
     va_end(ap);
 }
 
+int log_open_file(const char *path)
+{
+    if (make_parent_dir(path) < 0)
+        return -1;
+
+    int fd = open(path, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC, 0640);
+    if (fd < 0)
+        return -1;
+
+    FILE *fp = fdopen(fd, "a");
+    if (fp == NULL) {
+        int saved = errno;
+        close(fd);
+        errno = saved;
+        return -1;
+    }
+
+    log_lock();
+    g_file = fp;
+    log_unlock();
+    return 0;
+}
+
+void log_close_file(void)
+{
+    log_lock();
+    if (g_file != NULL) {
+        fclose(g_file);
+        g_file = NULL;
+    }
+    log_unlock();
+}
+
 void log_lock(void)
 {
     pthread_mutex_lock(&g_lock);
@@ -93,6 +133,8 @@ void log_lock(void)
 void log_unlock(void)
 {
     fflush(stdout);
+    if (g_file != NULL)
+        fflush(g_file);
     pthread_mutex_unlock(&g_lock);
 }
 
@@ -101,16 +143,28 @@ void log_head(enum eg_log_level level)
     char ts[32];
     format_time(ts, sizeof(ts));
 
-    printf("[%s]", ts);
+    log_printf("[%s]", ts);
     log_tag(log_level_name(level));
 }
 
 void log_tag(const char *tag)
 {
-    const char *color = use_color() ? tag_color(tag) : "";
-    const char *reset = use_color() ? EG_COLOR_RESET : "";
+    // 색상 코드는 터미널에만, 파일에는 태그만 기록
+    if (use_color())
+        printf("[%s%s%s]", tag_color(tag), tag, EG_COLOR_RESET);
+    else
+        printf("[%s]", tag);
 
-    printf("[%s%s%s]", color, tag, reset);
+    if (g_file != NULL)
+        fprintf(g_file, "[%s]", tag);
+}
+
+void log_printf(const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    log_vprintf(fmt, ap);
+    va_end(ap);
 }
 
 
@@ -121,10 +175,36 @@ static void log_line(enum eg_log_level level, const char *fmt, va_list ap)
 
     log_lock();
     log_head(level);
-    putchar(' ');
-    vprintf(fmt, ap);
-    putchar('\n');
+    log_printf(" ");
+    log_vprintf(fmt, ap);
+    log_printf("\n");
     log_unlock();
+}
+
+static void log_vprintf(const char *fmt, va_list ap)
+{
+    va_list copy;
+    va_copy(copy, ap);
+    vprintf(fmt, ap);
+    if (g_file != NULL)
+        vfprintf(g_file, fmt, copy);
+    va_end(copy);
+}
+
+// path의 상위 디렉터리가 없으면 생성 (한 단계만), 이미 있으면 0
+static int make_parent_dir(const char *path)
+{
+    char dir[PATH_MAX];
+    snprintf(dir, sizeof(dir), "%s", path);
+
+    char *slash = strrchr(dir, '/');
+    if (slash == NULL || slash == dir)
+        return 0; // 현재 디렉터리나 / 바로 아래 파일
+    *slash = '\0';
+
+    if (mkdir(dir, 0750) < 0 && errno != EEXIST)
+        return -1;
+    return 0;
 }
 
 // ISO 8601 로컬 시각 "2026-11-24T20:35:26"

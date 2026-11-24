@@ -36,6 +36,7 @@ struct eg_config {
     char web_addr[EG_ADDR_LEN]; // 대시보드 수신 주소, 루프백 외에는 외부 노출
     int web_port; // 대시보드 시작 포트, 사용 중이면 다음 포트 시도
     enum eg_log_level log_level;
+    char log_file[PATH_MAX]; // 로그 파일 경로, 비어 있으면 파일 기록 없음
 };
 
 // 모든 항목을 기본값으로 초기화
