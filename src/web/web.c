@@ -37,6 +37,7 @@ struct client {
 static int g_listen_fd = -1;
 static pthread_t g_thread;
 static volatile int g_stop;
+static int g_running; // 웹 스레드 실행 중 여부
 static struct client g_clients[EG_WEB_MAX_CLIENTS]; // 웹 스레드 전용
 static struct eg_event_record g_batch[EG_STREAM_BATCH]; // 웹 스레드 전용
 
@@ -59,45 +60,38 @@ static void set_blocking_for_send(int fd);
 static long now_ms(void);
 
 
-int web_start(const char *addr, uint16_t port)
+int web_listen(const char *addr, uint16_t port)
 {
-    int bound = -1;
-
-    for (int i = 0; i < EG_WEB_PORT_TRIES && port + i <= 65535; i++) {
-        g_listen_fd = http_listen(addr, (uint16_t)(port + i));
-        if (g_listen_fd >= 0) {
-            bound = port + i;
-            break;
-        }
-        if (errno != EADDRINUSE)
-            return -1; // 권한 부족 등 포트를 바꿔도 해결되지 않는 오류
-    }
-    if (bound < 0)
+    g_listen_fd = http_listen(addr, port);
+    if (g_listen_fd < 0)
         return -1;
 
     // accept가 대기 없이 반환하도록 수신 소켓도 논블로킹
     fcntl(g_listen_fd, F_SETFL, fcntl(g_listen_fd, F_GETFL) | O_NONBLOCK);
+    return 0;
+}
 
+int web_start(void)
+{
     for (int i = 0; i < EG_WEB_MAX_CLIENTS; i++)
         g_clients[i].fd = -1;
 
     router_init();
     g_stop = 0;
-    if (pthread_create(&g_thread, NULL, web_main, NULL) != 0) {
-        close(g_listen_fd);
-        g_listen_fd = -1;
+    if (pthread_create(&g_thread, NULL, web_main, NULL) != 0)
         return -1;
-    }
-    return bound;
+    g_running = 1;
+    return 0;
 }
 
 void web_stop(void)
 {
-    if (g_listen_fd < 0)
+    if (!g_running)
         return;
 
     g_stop = 1;
     pthread_join(g_thread, NULL); // 최대 EG_WEB_POLL_MS 대기
+    g_running = 0;
 
     for (int i = 0; i < EG_WEB_MAX_CLIENTS; i++)
         close_client(&g_clients[i]);

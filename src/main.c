@@ -1,7 +1,7 @@
 /**
  * egrixd: 아웃바운드 연결 감시 (포그라운드 + 스레드)
  * egrixd [-c 설정 파일] [-k API 키 파일] [-n] [-d]
- * -n: dry-run, 판정만 출력하고 kill, nft 미실행 (root 불필요)
+ * -n: dry-run, 판정만 출력하고 kill, nft, PID 파일 미사용 (root 불필요)
  * -d: DEBUG 레벨로 출력 (설정 파일의 log_level 무시)
  * 키 파일이 없으면 LLM 없이 실행 (미판정 연결은 PENDING 출력만)
  */
@@ -10,6 +10,7 @@
 #include "core/event_ring.h"
 #include "core/logger.h"
 #include "core/monitor.h"
+#include "core/pidfile.h"
 #include "detect/policy.h"
 #include "llm/llm.h"
 #include "respond/responder.h"
@@ -34,10 +35,12 @@ static struct eg_policy g_policy;
 static volatile sig_atomic_t g_stop;
 static int g_dry_run;
 static int g_use_llm;
-static int g_web_port = -1; // 실제 대시보드 포트, 실패 시 -1
 
 static int setup(const char *config_path, const char *key_path, int debug);
 static int load_settings(const char *config_path);
+static int open_logs(void);
+static int claim_instance(void);
+static int lock_instance(void);
 static int start_threads(void);
 static void shutdown_all(void);
 static void on_signal(int sig);
@@ -116,13 +119,14 @@ static int setup(const char *config_path, const char *key_path, int debug)
         return -1;
     log_set_level(debug ? EG_LOG_DEBUG : g_config.log_level);
 
-    const char *log_file = g_config.log_file;
-    if (log_file[0] != '\0' && log_open_file(log_file) < 0) {
-        log_error("log file %s: %s", log_file, strerror(errno));
+    if (!g_dry_run && geteuid() != 0) {
+        log_error("root required (use -n for dry-run)");
         return -1;
     }
-    if (g_config.syslog)
-        log_open_syslog();
+    if (open_logs() < 0)
+        return -1;
+    if (claim_instance() < 0)
+        return -1;
 
     if (event_ring_init() < 0) {
         log_error("event notification pipe creation failed");
@@ -135,11 +139,6 @@ static int setup(const char *config_path, const char *key_path, int debug)
 
     if (g_dry_run)
         return 0;
-
-    if (geteuid() != 0) {
-        log_error("root required (use -n for dry-run)");
-        return -1;
-    }
     if (responder_init() < 0) {
         log_error("nft setup failed");
         return -1;
@@ -163,6 +162,53 @@ static int load_settings(const char *config_path)
     return 0;
 }
 
+// 설정에 따라 로그 파일과 syslog 열기
+static int open_logs(void)
+{
+    const char *log_file = g_config.log_file;
+    if (log_file[0] != '\0' && log_open_file(log_file) < 0) {
+        log_error("log file %s: %s", log_file, strerror(errno));
+        return -1;
+    }
+    if (g_config.syslog)
+        log_open_syslog();
+    return 0;
+}
+
+/**
+ * 중복 실행 확인 후 대시보드 포트 확보
+ * nft 설정 전 호출 필요 (실행 중인 인스턴스의 차단 규칙 보호)
+ */
+static int claim_instance(void)
+{
+    if (!g_dry_run && lock_instance() < 0)
+        return -1;
+
+    const char *addr = g_config.web_addr;
+    int port = g_config.web_port;
+    if (web_listen(addr, (uint16_t)port) < 0) {
+        log_error("dashboard %s:%d: %s", addr, port, strerror(errno));
+        return -1;
+    }
+    return 0;
+}
+
+// PID 파일 잠금, 이미 실행 중이면 그 PID 출력
+static int lock_instance(void)
+{
+    pid_t holder = 0;
+    int rc = pidfile_lock(g_config.pid_file, &holder);
+    if (rc == 1) {
+        log_error("egrixd already running (pid %d)", (int)holder);
+        return -1;
+    }
+    if (rc < 0) {
+        log_error("pid file %s: %s", g_config.pid_file, strerror(errno));
+        return -1;
+    }
+    return 0;
+}
+
 /**
  * 엔진, 웹 스레드 시작
  * 생성되는 스레드가 SIGINT, SIGTERM을 받지 않도록 차단 후 시작
@@ -179,7 +225,7 @@ static int start_threads(void)
 
     int rc = engine_start(&g_config, g_dry_run, g_use_llm);
     if (rc == 0)
-        g_web_port = web_start(g_config.web_addr, (uint16_t)g_config.web_port);
+        rc = web_start();
 
     pthread_sigmask(SIG_SETMASK, &old, NULL);
     return rc;
@@ -198,6 +244,7 @@ static void shutdown_all(void)
     }
     event_ring_close();
     log_info("egrixd stopped");
+    pidfile_unlock();
     log_close_file();
     log_close_syslog();
 }
@@ -216,17 +263,12 @@ static void on_signal(int sig)
 static void print_dashboard(void)
 {
     const char *addr = g_config.web_addr;
-
-    if (g_web_port < 0) {
-        log_error("web server on %s from port %d failed, dashboard off",
-                  addr, g_config.web_port);
-        return;
-    }
+    int port = g_config.web_port;
 
     char urls[512];
-    snprintf(urls, sizeof(urls), "http://%s:%d", addr, g_web_port);
+    snprintf(urls, sizeof(urls), "http://%s:%d", addr, port);
     if (strcmp(addr, "0.0.0.0") == 0)
-        interface_urls(urls, sizeof(urls), g_web_port);
+        interface_urls(urls, sizeof(urls), port);
     log_info("dashboard listening on: %s", urls);
 
     if (strncmp(addr, "127.", 4) != 0)
