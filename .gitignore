@@ -1,6 +1,7 @@
 # Build outputs
 build/
 egrixd
+egrixd-debug
 
 # API Key
 *.key

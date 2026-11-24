@@ -1,27 +1,41 @@
 CC = gcc
-CFLAGS = -std=c11 -D_GNU_SOURCE -Wall -Wextra -g -pthread \
-         -fsanitize=address,undefined -Isrc
-LDFLAGS = -pthread -fsanitize=address,undefined
+CFLAGS = -std=c11 -D_GNU_SOURCE -Wall -Wextra -pthread -Isrc
+LDFLAGS = -pthread
 LDLIBS = -lcurl -ljson-c
 
 # 헤더 의존성 자동 생성 (.d), 헤더 수정 시 해당 소스만 재컴파일
 DEPFLAGS = -MMD -MP
 
-BUILD = build
-SRCS = $(wildcard src/*.c src/*/*.c)
-OBJS = $(SRCS:%.c=$(BUILD)/%.o)
+# make: 최적화 빌드 (egrixd)
+# make debug: 메모리 오류 검사(ASan, UBSan) 포함 빌드 (egrixd-debug)
+RELEASE_FLAGS = -O2
+SANITIZE = -fsanitize=address,undefined
+DEBUG_FLAGS = -g $(SANITIZE)
 
-egrixd: $(OBJS)
+SRCS = $(wildcard src/*.c src/*/*.c)
+RELEASE_OBJS = $(SRCS:%.c=build/release/%.o)
+DEBUG_OBJS = $(SRCS:%.c=build/debug/%.o)
+
+egrixd: $(RELEASE_OBJS)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
-# 소스 하나 -> build/ 아래 같은 경로의 오브젝트 하나
-$(BUILD)/%.o: %.c
+debug: egrixd-debug
+
+egrixd-debug: $(DEBUG_OBJS)
+	$(CC) $(LDFLAGS) $(SANITIZE) -o $@ $^ $(LDLIBS)
+
+# 소스 하나 -> build/<종류>/ 아래 같은 경로의 오브젝트 하나
+build/release/%.o: %.c
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) $(DEPFLAGS) -c -o $@ $<
+	$(CC) $(CFLAGS) $(RELEASE_FLAGS) $(DEPFLAGS) -c -o $@ $<
+
+build/debug/%.o: %.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) $(DEBUG_FLAGS) $(DEPFLAGS) -c -o $@ $<
 
 clean:
-	rm -rf $(BUILD) egrixd
+	rm -rf build egrixd egrixd-debug
 
--include $(OBJS:.o=.d)
+-include $(RELEASE_OBJS:.o=.d) $(DEBUG_OBJS:.o=.d)
 
-.PHONY: clean
+.PHONY: debug clean
