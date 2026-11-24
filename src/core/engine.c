@@ -139,7 +139,7 @@ static void *worker_main(void *arg)
             char msg[EG_REASON_LEN + 32];
             snprintf(msg, sizeof(msg), "LLM failed, not blocked: %s",
                      j.reason);
-            event_brief("ERROR", &req.conn, &req.proc, msg);
+            event_brief(EG_LOG_ERROR, "ERROR", &req.conn, &req.proc, msg);
             continue;
         }
 

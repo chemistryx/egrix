@@ -1,13 +1,14 @@
 /**
  * egrixd: 아웃바운드 연결 감시 (포그라운드 + 스레드)
- * egrixd [-c 설정 파일] [-k API 키 파일] [-n] [-v]
+ * egrixd [-c 설정 파일] [-k API 키 파일] [-n] [-d]
  * -n: dry-run, 판정만 출력하고 kill, nft 미실행 (root 불필요)
- * -v: ALLOW 판정도 상세 블록으로 출력
+ * -d: DEBUG 레벨로 출력 (설정 파일의 log_level 무시)
  * 키 파일이 없으면 LLM 없이 실행 (미판정 연결은 PENDING 출력만)
  */
 #include "core/config.h"
 #include "core/engine.h"
 #include "core/event.h"
+#include "core/logger.h"
 #include "detect/blocklist.h"
 #include "detect/detector.h"
 #include "detect/policy.h"
@@ -55,7 +56,7 @@ static int g_dry_run;
 static int g_use_llm;
 static int g_web_port = -1; // 실제 대시보드 포트, 실패 시 -1
 
-static int setup(const char *config_path, const char *key_path);
+static int setup(const char *config_path, const char *key_path, int debug);
 static int load_settings(const char *config_path);
 static int start_threads(void);
 static void shutdown_all(void);
@@ -84,7 +85,9 @@ int main(int argc, char **argv)
     const char *key_path = EG_DEFAULT_KEY;
     int opt;
 
-    while ((opt = getopt(argc, argv, "c:k:nvh")) != -1) {
+    int debug = 0;
+
+    while ((opt = getopt(argc, argv, "c:k:ndh")) != -1) {
         if (opt == 'c') {
             config_path = optarg;
             continue;
@@ -97,28 +100,27 @@ int main(int argc, char **argv)
             g_dry_run = 1;
             continue;
         }
-        if (opt == 'v') {
-            event_set_verbose(1);
+        if (opt == 'd') {
+            debug = 1;
             continue;
         }
-        fprintf(stderr, "usage: %s [-c config] [-k keyfile] [-n] [-v]\n",
+        fprintf(stderr, "usage: %s [-c config] [-k keyfile] [-n] [-d]\n",
                 argv[0]);
         return (opt == 'h') ? 0 : 2;
     }
 
-    if (setup(config_path, key_path) < 0)
+    if (setup(config_path, key_path, debug) < 0)
         return 1;
     if (start_threads() < 0) {
-        fprintf(stderr, "egrixd: engine start failed\n");
+        log_error("engine start failed");
         return 1;
     }
 
-    printf("egrixd started (%s, %d rule(s), block_timeout %ds, LLM %s%s)\n",
-           g_dry_run ? "dry-run" : "enforcing", g_policy.n_rules,
-           g_config.block_timeout, g_use_llm ? g_config.llm_model : "off",
-           g_config.hold_pending ? ", hold_pending" : "");
+    log_info("egrixd started (%s, %d rule(s), block_timeout %ds, LLM %s%s)",
+             g_dry_run ? "dry-run" : "enforcing", g_policy.n_rules,
+             g_config.block_timeout, g_use_llm ? g_config.llm_model : "off",
+             g_config.hold_pending ? ", hold_pending" : "");
     print_dashboard();
-    fflush(stdout);
 
     while (!g_stop) {
         scan_once();
@@ -130,7 +132,7 @@ int main(int argc, char **argv)
 }
 
 
-static int setup(const char *config_path, const char *key_path)
+static int setup(const char *config_path, const char *key_path, int debug)
 {
     struct sigaction sa;
     memset(&sa, 0, sizeof(sa));
@@ -143,20 +145,21 @@ static int setup(const char *config_path, const char *key_path)
 
     if (load_settings(config_path) < 0)
         return -1;
+    log_set_level(debug ? EG_LOG_DEBUG : g_config.log_level);
 
     g_use_llm = (llm_init(key_path, &g_config) == 0);
     if (!g_use_llm)
-        fprintf(stderr, "egrixd: %s not readable, LLM disabled\n", key_path);
+        log_warn("%s not readable, LLM disabled", key_path);
 
     if (g_dry_run)
         return 0;
 
     if (geteuid() != 0) {
-        fprintf(stderr, "egrixd: root required (use -n for dry-run)\n");
+        log_error("root required (use -n for dry-run)");
         return -1;
     }
     if (responder_init() < 0) {
-        fprintf(stderr, "egrixd: nft setup failed\n");
+        log_error("nft setup failed");
         return -1;
     }
     return 0;
@@ -167,13 +170,12 @@ static int load_settings(const char *config_path)
 {
     config_defaults(&g_config);
     if (config_load(config_path, &g_config) < 0) {
-        fprintf(stderr, "egrixd: %s: %s\n", config_path, strerror(errno));
+        log_error("%s: %s", config_path, strerror(errno));
         return -1;
     }
 
     if (policy_load(g_config.policy_file, &g_policy) < 0) {
-        fprintf(stderr, "egrixd: %s: %s\n", g_config.policy_file,
-                strerror(errno));
+        log_error("%s: %s", g_config.policy_file, strerror(errno));
         return -1;
     }
     return 0;
@@ -212,7 +214,7 @@ static void shutdown_all(void)
         print_usage();
         llm_cleanup();
     }
-    printf("egrixd stopped\n");
+    log_info("egrixd stopped");
 }
 
 static void on_signal(int sig)
@@ -268,7 +270,7 @@ static void handle_conn(const struct eg_conn *c)
     const char *reason;
     enum eg_verdict v = detect_policy(&g_policy, c, &pi, &reason);
     if (v != EG_VERDICT_PENDING) {
-        event_brief(eg_verdict_str(v), c, &pi, reason);
+        event_brief(EG_LOG_DEBUG, eg_verdict_str(v), c, &pi, reason);
         return;
     }
     judge_with_llm(c, &pi);
@@ -296,7 +298,8 @@ static void block_reverse_shell(const struct eg_conn *c, pid_t shell_pid)
 
     event_judgement(c, &pi, &j);
     if (engine_submit_block(c, &pi, j.reason) < 0)
-        event_action(c, &pi, "block queue full, request dropped");
+        event_brief(EG_LOG_ERROR, "ERROR", c, &pi,
+                    "block queue full, request dropped");
 }
 
 /**
@@ -326,7 +329,8 @@ static void judge_with_llm(const struct eg_conn *c,
     }
 
     if (!g_use_llm) {
-        event_brief("PENDING", c, pi, "no matching rule, LLM disabled");
+        event_brief(EG_LOG_INFO, "PENDING", c, pi,
+                    "no matching rule, LLM disabled");
         return;
     }
     if (!verdict_cache_reserve(&key))
@@ -334,14 +338,14 @@ static void judge_with_llm(const struct eg_conn *c,
 
     if (engine_submit_judge(c, pi, &key) < 0) {
         verdict_cache_remove(&key);
-        event_brief("PENDING", c, pi, "judge queue full, skipped");
+        event_brief(EG_LOG_WARN, "PENDING", c, pi, "judge queue full, skipped");
         return;
     }
 
     const char *msg = "no matching rule, sent to LLM";
     if (g_config.hold_pending)
         msg = "no matching rule, sent to LLM, process held";
-    event_brief("PENDING", c, pi, msg);
+    event_brief(EG_LOG_INFO, "PENDING", c, pi, msg);
 }
 
 // 저장된 판정 출력, BLOCK이면 이번 연결도 차단 요청
@@ -409,22 +413,22 @@ static void print_dashboard(void)
     const char *addr = g_config.web_addr;
 
     if (g_web_port < 0) {
-        fprintf(stderr, "egrixd: web server on %s from port %d failed, "
-                        "dashboard off\n", addr, g_config.web_port);
+        log_error("web server on %s from port %d failed, dashboard off",
+                  addr, g_config.web_port);
         return;
     }
 
     if (strcmp(addr, "0.0.0.0") == 0) {
         char ips[256];
         interface_ips(ips, sizeof(ips));
-        printf("dashboard on port %d: %s\n", g_web_port, ips);
+        log_info("dashboard on port %d: %s", g_web_port, ips);
     } else {
-        printf("dashboard on http://%s:%d\n", addr, g_web_port);
+        log_info("dashboard on http://%s:%d", addr, g_web_port);
     }
 
     if (strncmp(addr, "127.", 4) != 0)
-        fprintf(stderr, "egrixd: warning: dashboard on %s has no "
-                        "authentication, reachable from the network\n", addr);
+        log_warn("dashboard on %s has no authentication, reachable from "
+                 "the network", addr);
 }
 
 // 인터페이스별 IPv4 주소를 ", "로 이어 buf에 저장
@@ -459,8 +463,8 @@ static void print_usage(void)
 
     double cost = in_tokens / 1e6 * EG_PRICE_INPUT +
                   out_tokens / 1e6 * EG_PRICE_OUTPUT;
-    printf("LLM usage: %ld call(s), %ld input / %ld output tokens, "
-           "about $%.4f\n", calls, in_tokens, out_tokens, cost);
+    log_info("LLM usage: %ld call(s), %ld input / %ld output tokens, "
+             "about $%.4f", calls, in_tokens, out_tokens, cost);
 }
 
 static void sleep_ms(int ms)

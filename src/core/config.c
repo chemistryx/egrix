@@ -1,4 +1,5 @@
 #include "core/config.h"
+#include "core/logger.h"
 
 #include <arpa/inet.h>
 #include <stdio.h>
@@ -29,6 +30,7 @@ void config_defaults(struct eg_config *out)
     out->llm_threshold = EG_DEFAULT_LLM_THRESHOLD;
     snprintf(out->web_addr, sizeof(out->web_addr), "%s", EG_DEFAULT_WEB_ADDR);
     out->web_port = EG_DEFAULT_WEB_PORT;
+    out->log_level = EG_LOG_INFO;
 }
 
 int config_load(const char *path, struct eg_config *out)
@@ -42,8 +44,7 @@ int config_load(const char *path, struct eg_config *out)
     while (fgets(line, sizeof(line), fp) != NULL) {
         lineno++;
         if (parse_line(line, out) < 0)
-            fprintf(stderr, "config: %s:%d: invalid line, skipped\n",
-                    path, lineno);
+            log_warn("config: %s:%d: invalid line, skipped", path, lineno);
     }
 
     fclose(fp);
@@ -93,6 +94,8 @@ static int apply_option(struct eg_config *out, const char *key,
         return parse_ipv4(value, out->web_addr, sizeof(out->web_addr));
     if (strcmp(key, "web_port") == 0)
         return parse_int(value, 1, 65535, &out->web_port);
+    if (strcmp(key, "log_level") == 0)
+        return log_parse_level(value, &out->log_level);
     return -1; // 알 수 없는 키
 }
 

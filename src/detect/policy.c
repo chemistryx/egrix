@@ -1,5 +1,6 @@
 // 정책 파일 로드와 허용 목록 조회
 #include "detect/policy.h"
+#include "core/logger.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -23,8 +24,7 @@ int policy_load(const char *path, struct eg_policy *out)
     while (fgets(line, sizeof(line), fp) != NULL) {
         lineno++;
         if (parse_line(line, out) < 0)
-            fprintf(stderr, "policy: %s:%d: invalid line, skipped\n",
-                    path, lineno);
+            log_warn("policy: %s:%d: invalid line, skipped", path, lineno);
     }
 
     fclose(fp);

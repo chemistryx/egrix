@@ -1,69 +1,63 @@
 // 판정, 대응 이벤트 출력
 #include "core/event.h"
+#include "core/logger.h"
 #include "llm/mask.h"
 
-#include <pthread.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
-#include <time.h>
-#include <unistd.h>
 
-#define EG_TAG_WIDTH 7 // 가장 긴 태그 "PENDING", 프로세스 시작 위치 정렬용
 #define EG_LABEL_INDENT "  " // 상세 블록 필드 들여쓰기
 #define EG_LABEL_WIDTH 9 // "  " 이후 라벨 칸 너비 ("signals" + 공백 2)
 
-// ANSI 색상
-#define EG_COLOR_RED "\033[1;31m"
-#define EG_COLOR_YELLOW "\033[1;33m"
-#define EG_COLOR_GREEN "\033[32m"
-#define EG_COLOR_CYAN "\033[36m"
-#define EG_COLOR_MAGENTA "\033[1;35m"
-#define EG_COLOR_RESET "\033[0m"
-
-static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
-static int g_verbose;
-
-static void print_detail(const struct eg_conn *c,
+static void print_detail(enum eg_log_level level, const struct eg_conn *c,
                          const struct eg_proc_info *pi,
                          const struct eg_judgement *j);
-static void print_line_head(const char *tag, const struct eg_conn *c,
+static void print_line_head(enum eg_log_level level, const char *tag,
+                            const struct eg_conn *c,
                             const struct eg_proc_info *pi);
 static void print_judge_summary(const struct eg_judgement *j);
 static void print_field(const char *label, const char *value);
 static void print_chain_field(const struct eg_proc_info *pi);
-static const char *tag_color(const char *tag);
-static int use_color(void);
 
 
-void event_brief(const char *tag, const struct eg_conn *c,
-                 const struct eg_proc_info *pi, const char *msg)
+void event_brief(enum eg_log_level level, const char *tag,
+                 const struct eg_conn *c, const struct eg_proc_info *pi,
+                 const char *msg)
 {
-    pthread_mutex_lock(&g_lock);
-    print_line_head(tag, c, pi);
+    if (!log_enabled(level))
+        return;
+
+    log_lock();
+    print_line_head(level, tag, c, pi);
     printf("%s\n", msg);
-    fflush(stdout);
-    pthread_mutex_unlock(&g_lock);
-}
-
-void event_set_verbose(int verbose)
-{
-    g_verbose = verbose;
+    log_unlock();
 }
 
 void event_judgement(const struct eg_conn *c, const struct eg_proc_info *pi,
                      const struct eg_judgement *j)
 {
-    if (j->verdict != EG_VERDICT_ALLOW || g_verbose) {
-        print_detail(c, pi, j);
+    // BLOCK, REVIEW는 사람이 확인할 알림
+    if (j->verdict != EG_VERDICT_ALLOW) {
+        if (log_enabled(EG_LOG_WARN))
+            print_detail(EG_LOG_WARN, c, pi, j);
         return;
     }
 
-    pthread_mutex_lock(&g_lock);
-    print_line_head("ALLOW", c, pi);
+    if (log_enabled(EG_LOG_DEBUG)) {
+        print_detail(EG_LOG_DEBUG, c, pi, j);
+        return;
+    }
+
+    // 캐시 ALLOW는 이미 출력한 판정의 반복이므로 DEBUG에서만 출력
+    int fresh = (strcmp(j->source, "LLM") == 0);
+    if (!fresh)
+        return;
+
+    log_lock();
+    print_line_head(EG_LOG_INFO, "ALLOW", c, pi);
     print_judge_summary(j);
-    fflush(stdout);
-    pthread_mutex_unlock(&g_lock);
+    log_unlock();
 }
 
 void event_action(const struct eg_conn *c, const struct eg_proc_info *pi,
@@ -75,12 +69,12 @@ void event_action(const struct eg_conn *c, const struct eg_proc_info *pi,
     vsnprintf(msg, sizeof(msg), fmt, ap);
     va_end(ap);
 
-    event_brief("ACTION", c, pi, msg);
+    event_brief(EG_LOG_WARN, "ACTION", c, pi, msg);
 }
 
 
 // 요약 줄과 필드 줄 (exe, user, cmdline, parent, cwd, signals, reason)
-static void print_detail(const struct eg_conn *c,
+static void print_detail(enum eg_log_level level, const struct eg_conn *c,
                          const struct eg_proc_info *pi,
                          const struct eg_judgement *j)
 {
@@ -94,8 +88,9 @@ static void print_detail(const struct eg_conn *c,
     if (strlen(cmdline) > EG_LOG_CMDLINE_MAX)
         strcpy(cmdline + EG_LOG_CMDLINE_MAX - 3, "...");
 
-    pthread_mutex_lock(&g_lock);
-    print_line_head(eg_verdict_str(j->verdict), c, pi);
+    // 블록 전체를 한 번의 잠금 안에서 출력 (다른 스레드 출력 끼어들기 방지)
+    log_lock();
+    print_line_head(level, eg_verdict_str(j->verdict), c, pi);
     print_judge_summary(j);
     print_field("exe", exe);
     print_field("user", pi->user);
@@ -105,34 +100,20 @@ static void print_detail(const struct eg_conn *c,
     if (j->signals[0] != '\0')
         print_field("signals", j->signals);
     print_field("reason", j->reason);
-    fflush(stdout);
-    pthread_mutex_unlock(&g_lock);
+    log_unlock();
 }
 
-/**
- * "[2026-11-24 15:59:50] [ALLOW]   claude(4398) -> 34.149.66.165:443 | "
- * 태그 뒤 공백으로 프로세스 시작 위치 정렬, 색상은 태그에만 적용
- */
-static void print_line_head(const char *tag, const struct eg_conn *c,
+// "[2026-11-24T15:59:50][INFO][ALLOW] claude(4398) -> 34.149.66.165:443 | "
+static void print_line_head(enum eg_log_level level, const char *tag,
+                            const struct eg_conn *c,
                             const struct eg_proc_info *pi)
 {
-    char ts[32];
-    time_t now = time(NULL);
-    struct tm tm;
-    localtime_r(&now, &tm);
-    strftime(ts, sizeof(ts), "%Y-%m-%d %H:%M:%S", &tm);
-
-    const char *color = use_color() ? tag_color(tag) : "";
-    const char *reset = use_color() ? EG_COLOR_RESET : "";
-    int pad = EG_TAG_WIDTH - (int)strlen(tag);
-    if (pad < 0)
-        pad = 0;
-
     char remote[INET6_ADDRSTRLEN + 8];
     eg_fmt_endpoint(c->family, &c->raddr, c->rport, remote, sizeof(remote));
 
-    printf("[%s] [%s%s%s]%*s %s(%d) -> %s | ", ts, color, tag, reset, pad, "",
-           pi->comm, (int)pi->pid, remote);
+    log_head(level);
+    log_tag(tag);
+    printf(" %s(%d) -> %s | ", pi->comm, (int)pi->pid, remote);
 }
 
 /**
@@ -197,26 +178,4 @@ static void print_chain_field(const struct eg_proc_info *pi)
                  (i > 0) ? " <- " : "", pi->chain[i]);
     }
     print_field("parent", chain[0] ? chain : "-");
-}
-
-static const char *tag_color(const char *tag)
-{
-    if (strcmp(tag, "BLOCK") == 0 || strcmp(tag, "ERROR") == 0)
-        return EG_COLOR_RED;
-    if (strcmp(tag, "REVIEW") == 0)
-        return EG_COLOR_YELLOW;
-    if (strcmp(tag, "ALLOW") == 0)
-        return EG_COLOR_GREEN;
-    if (strcmp(tag, "ACTION") == 0)
-        return EG_COLOR_MAGENTA;
-    return EG_COLOR_CYAN; // PENDING 등
-}
-
-// 표준 출력이 터미널이면 1 (파일, 파이프 출력에는 색상 코드 제외)
-static int use_color(void)
-{
-    static int cached = -1;
-    if (cached < 0)
-        cached = isatty(STDOUT_FILENO);
-    return cached;
 }

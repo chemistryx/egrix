@@ -1,5 +1,6 @@
 // OpenAI API 연결 판정
 #include "llm/llm.h"
+#include "core/logger.h"
 #include "llm/mask.h"
 
 #include <arpa/inet.h>
@@ -196,8 +197,8 @@ static int load_key(const char *path)
 
     struct stat st;
     if (fstat(fd, &st) == 0 && (st.st_mode & (S_IRWXG | S_IRWXO)) != 0)
-        fprintf(stderr, "llm: warning: %s is accessible by other users "
-                        "(chmod 600 recommended)\n", path);
+        log_warn("llm: %s is accessible by other users "
+                 "(chmod 600 recommended)", path);
 
     ssize_t n = read(fd, g_api_key, sizeof(g_api_key) - 1);
     close(fd);

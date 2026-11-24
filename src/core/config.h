@@ -8,6 +8,8 @@
 
 #include <limits.h>
 
+#include "core/logger.h"
+
 #define EG_DEFAULT_CONFIG "conf/egrixd.conf"
 #define EG_DEFAULT_POLICY_FILE "conf/policy.conf"
 #define EG_DEFAULT_BLOCK_TIMEOUT 3600
@@ -33,6 +35,7 @@ struct eg_config {
     double llm_threshold; // LLM block 실행 최소 confidence
     char web_addr[EG_ADDR_LEN]; // 대시보드 수신 주소, 루프백 외에는 외부 노출
     int web_port; // 대시보드 시작 포트, 사용 중이면 다음 포트 시도
+    enum eg_log_level log_level;
 };
 
 // 모든 항목을 기본값으로 초기화
