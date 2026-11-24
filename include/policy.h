@@ -1,7 +1,8 @@
 /**
  * 정책 파일 (허용 목록, 차단 유지 시간, LLM 설정)
  * 형식: "allow <exe 실제 경로> <목적지 포트|*>", "block_timeout <초>",
- * "llm_model <이름>", "llm_api responses|chat", "llm_threshold <0~1>"
+ * "llm_model <이름>", "llm_api responses|chat", "llm_threshold <0~1>",
+ * "hold_pending yes|no"
  * '#' 이후는 주석
  */
 #ifndef EGRIX_POLICY_H
@@ -34,6 +35,7 @@ struct eg_policy {
     char llm_model[EG_MODEL_LEN];
     enum eg_llm_api llm_api;
     double llm_threshold; // LLM block 실행 최소 confidence
+    int hold_pending; // LLM 판정 동안 프로세스 SIGSTOP 보류 (기본 0)
 };
 
 /**

@@ -104,9 +104,10 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    printf("egrixd started (%s, %d rule(s), block_timeout %ds, LLM %s)\n",
+    printf("egrixd started (%s, %d rule(s), block_timeout %ds, LLM %s%s)\n",
            g_dry_run ? "dry-run" : "enforcing", g_policy.n_rules,
-           g_policy.block_timeout, g_use_llm ? g_policy.llm_model : "off");
+           g_policy.block_timeout, g_use_llm ? g_policy.llm_model : "off",
+           g_policy.hold_pending ? ", hold_pending" : "");
     fflush(stdout);
 
     while (!g_stop) {
@@ -306,7 +307,11 @@ static void judge_with_llm(const struct eg_conn *c,
         event_brief("PENDING", c, pi, "judge queue full, skipped");
         return;
     }
-    event_brief("PENDING", c, pi, "no matching rule, sent to LLM");
+
+    const char *msg = "no matching rule, sent to LLM";
+    if (g_policy.hold_pending)
+        msg = "no matching rule, sent to LLM, process held";
+    event_brief("PENDING", c, pi, msg);
 }
 
 // 저장된 판정 출력, BLOCK이면 이번 연결도 차단 요청

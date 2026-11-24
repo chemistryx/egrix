@@ -21,6 +21,7 @@ struct eg_judge_req {
     struct eg_conn conn;
     struct eg_proc_info proc;
     struct eg_cache_key key; // 판정 완료 시 캐시 갱신용
+    pid_t held_pid; // hold_pending으로 SIGSTOP한 pid, 보류하지 않았으면 0
 };
 
 struct eg_block_req {
@@ -36,10 +37,13 @@ struct eg_block_req {
  */
 int engine_start(const struct eg_policy *policy, int dry_run, int use_llm);
 
-// 큐 닫기, 진행 중인 LLM 요청 중단, 스레드 종료 대기
+// 큐 닫기, 진행 중인 LLM 요청 중단, 스레드 종료 대기, 보류 프로세스 재개
 void engine_stop(void);
 
-// 판정 큐에 추가, 가득 찼으면 -1
+/**
+ * 판정 큐에 추가, 가득 찼으면 -1
+ * hold_pending이면 추가 전에 프로세스 SIGSTOP (판정 후 재개 또는 종료)
+ */
 int engine_submit_judge(const struct eg_conn *c, const struct eg_proc_info *pi,
                         const struct eg_cache_key *key);
 

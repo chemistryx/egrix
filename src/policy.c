@@ -11,6 +11,7 @@ static int add_allow_rule(struct eg_policy *out, const char *exe,
 static int set_block_timeout(struct eg_policy *out, const char *value);
 static int set_llm_option(struct eg_policy *out, const char *key,
                           const char *value);
+static int parse_yes_no(const char *value, int *out);
 
 
 int policy_load(const char *path, struct eg_policy *out)
@@ -25,6 +26,7 @@ int policy_load(const char *path, struct eg_policy *out)
              EG_DEFAULT_LLM_MODEL);
     out->llm_api = EG_LLM_API_RESPONSES;
     out->llm_threshold = EG_DEFAULT_LLM_THRESHOLD;
+    out->hold_pending = 0;
 
     char line[1024];
     int lineno = 0;
@@ -76,6 +78,8 @@ static int parse_line(char *line, struct eg_policy *out)
         return set_block_timeout(out, arg1);
     if (strncmp(key, "llm_", 4) == 0 && n == 2)
         return set_llm_option(out, key, arg1);
+    if (strcmp(key, "hold_pending") == 0 && n == 2)
+        return parse_yes_no(arg1, &out->hold_pending);
     return -1;
 }
 
@@ -140,4 +144,16 @@ static int set_llm_option(struct eg_policy *out, const char *key,
         return 0;
     }
     return -1;
+}
+
+// "yes" -> 1, "no" -> 0, 그 외 -1
+static int parse_yes_no(const char *value, int *out)
+{
+    if (strcmp(value, "yes") == 0)
+        *out = 1;
+    else if (strcmp(value, "no") == 0)
+        *out = 0;
+    else
+        return -1;
+    return 0;
 }
