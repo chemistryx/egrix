@@ -1,5 +1,5 @@
 /**
- * egrixd: 아웃바운드 연결 감시 (포그라운드 + 스레드)
+ * egrixd: 아웃바운드 연결 감시 (설정 daemon yes이면 백그라운드 실행)
  * egrixd [-c 설정 파일] [-k API 키 파일] [-n] [-d]
  * -n: dry-run, 판정을 화면에만 출력 (root 불필요)
  *   kill, nft, PID 파일, 로그 파일, syslog 미사용
@@ -7,6 +7,7 @@
  * 키 파일이 없으면 LLM 없이 실행 (미판정 연결은 PENDING 출력만)
  */
 #include "core/config.h"
+#include "core/daemon.h"
 #include "core/engine.h"
 #include "core/event_ring.h"
 #include "core/logger.h"
@@ -39,6 +40,7 @@ static int g_use_llm;
 
 static int setup(const char *config_path, const char *key_path, int debug);
 static int load_settings(const char *config_path);
+static int start_daemon(void);
 static int open_logs(void);
 static int claim_instance(void);
 static int lock_instance(void);
@@ -93,6 +95,10 @@ int main(int argc, char **argv)
              g_config.block_timeout, g_use_llm ? g_config.llm_model : "off",
              g_config.hold_pending ? ", hold_pending" : "");
     print_dashboard();
+    if (g_config.daemon && !g_dry_run) {
+        log_info("running in background (pid %d)", (int)getpid());
+        daemon_ready();
+    }
 
     monitor_init(&g_config, &g_policy, g_use_llm);
     while (!g_stop) {
@@ -124,6 +130,8 @@ static int setup(const char *config_path, const char *key_path, int debug)
         log_error("root required (use -n for dry-run)");
         return -1;
     }
+    if (g_config.daemon && start_daemon() < 0)
+        return -1;
     if (open_logs() < 0)
         return -1;
     if (claim_instance() < 0)
@@ -158,6 +166,20 @@ static int load_settings(const char *config_path)
 
     if (policy_load(g_config.policy_file, &g_policy) < 0) {
         log_error("%s: %s", g_config.policy_file, strerror(errno));
+        return -1;
+    }
+    return 0;
+}
+
+// 백그라운드 전환, 이후 시작 과정의 출력은 daemon_ready 전까지 터미널에 표시
+static int start_daemon(void)
+{
+    if (g_dry_run) {
+        log_warn("daemon ignored in dry-run");
+        return 0;
+    }
+    if (daemon_begin() < 0) {
+        log_error("daemon: %s", strerror(errno));
         return -1;
     }
     return 0;
