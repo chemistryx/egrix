@@ -116,6 +116,12 @@ static int setup(const char *config_path, const char *key_path, int debug)
         return -1;
     log_set_level(debug ? EG_LOG_DEBUG : g_config.log_level);
 
+    const char *log_file = g_config.log_file;
+    if (log_file[0] != '\0' && log_open_file(log_file) < 0) {
+        log_error("log file %s: %s", log_file, strerror(errno));
+        return -1;
+    }
+
     if (event_ring_init() < 0) {
         log_error("event notification pipe creation failed");
         return -1;
@@ -190,6 +196,7 @@ static void shutdown_all(void)
     }
     event_ring_close();
     log_info("egrixd stopped");
+    log_close_file();
 }
 
 static void on_signal(int sig)
