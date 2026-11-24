@@ -1,15 +1,22 @@
 /**
- * egrixd: 아웃바운드 연결 감시 (2단계, 포그라운드 루프)
- * egrixd [-c 정책 파일] [-n]
+ * egrixd: 아웃바운드 연결 감시 (3단계, 포그라운드 + 스레드)
+ * egrixd [-c 정책 파일] [-k API 키 파일] [-n] [-v]
  * -n: dry-run, 판정만 출력하고 kill, nft 미실행 (root 불필요)
+ * -v: ALLOW 판정도 상세 블록으로 출력
+ * 키 파일이 없으면 LLM 없이 실행 (미판정 연결은 PENDING 출력만)
  */
 #include "detector.h"
+#include "engine.h"
+#include "event.h"
 #include "inode_map.h"
+#include "llm.h"
 #include "policy.h"
 #include "proc_info.h"
 #include "responder.h"
 #include "tcp_table.h"
+#include "verdict_cache.h"
 
+#include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,6 +26,8 @@
 
 #define EG_SCAN_INTERVAL_MS 500
 #define EG_DEFAULT_POLICY "conf/policy.conf"
+#define EG_DEFAULT_KEY "conf/openai.key"
+#define EG_RECENT_BLOCKS 64
 
 // 스택 크기 초과 방지
 static struct eg_conn_table g_table;
@@ -31,46 +40,72 @@ static int g_n_seen;
 static unsigned long g_current[EG_MAX_CONNS];
 static int g_n_current;
 
+// 최근 차단 요청한 inode, 대응 완료 전 같은 연결 중복 요청 방지
+static unsigned long g_recent_blocks[EG_RECENT_BLOCKS];
+static int g_recent_next;
+
 static volatile sig_atomic_t g_stop;
 static int g_dry_run;
+static int g_use_llm;
 
-static int setup(const char *policy_path);
+static int setup(const char *policy_path, const char *key_path);
+static int start_engine(void);
+static void shutdown_all(void);
 static void on_signal(int sig);
 static void scan_once(void);
 static void handle_conn(const struct eg_conn *c);
 static void block_reverse_shell(const struct eg_conn *c, pid_t shell_pid);
+static void judge_with_llm(const struct eg_conn *c,
+                           const struct eg_proc_info *pi);
+static void apply_cached(const struct eg_conn *c,
+                         const struct eg_proc_info *pi,
+                         struct eg_judgement *hit);
+static int block_requested(unsigned long inode);
 static int is_seen(unsigned long inode);
 static void remember_current(void);
 static int cmp_ulong(const void *a, const void *b);
-static void print_event(const char *tag, const struct eg_conn *c,
-                        const struct eg_proc_info *pi, const char *reason);
+static void print_usage(void);
 static void sleep_ms(int ms);
 
 
 int main(int argc, char **argv)
 {
     const char *policy_path = EG_DEFAULT_POLICY;
+    const char *key_path = EG_DEFAULT_KEY;
     int opt;
 
-    while ((opt = getopt(argc, argv, "c:nh")) != -1) {
+    while ((opt = getopt(argc, argv, "c:k:nvh")) != -1) {
         if (opt == 'c') {
             policy_path = optarg;
+            continue;
+        }
+        if (opt == 'k') {
+            key_path = optarg;
             continue;
         }
         if (opt == 'n') {
             g_dry_run = 1;
             continue;
         }
-        fprintf(stderr, "usage: %s [-c policy] [-n]\n", argv[0]);
+        if (opt == 'v') {
+            event_set_verbose(1);
+            continue;
+        }
+        fprintf(stderr, "usage: %s [-c policy] [-k keyfile] [-n] [-v]\n",
+                argv[0]);
         return (opt == 'h') ? 0 : 2;
     }
 
-    if (setup(policy_path) < 0)
+    if (setup(policy_path, key_path) < 0)
         return 1;
+    if (start_engine() < 0) {
+        fprintf(stderr, "egrixd: engine start failed\n");
+        return 1;
+    }
 
-    printf("egrixd started (%s, %d rule(s), block_timeout %ds)\n",
-           g_dry_run ? "dry-run" : "enforcing",
-           g_policy.n_rules, g_policy.block_timeout);
+    printf("egrixd started (%s, %d rule(s), block_timeout %ds, LLM %s)\n",
+           g_dry_run ? "dry-run" : "enforcing", g_policy.n_rules,
+           g_policy.block_timeout, g_use_llm ? g_policy.llm_model : "off");
     fflush(stdout);
 
     while (!g_stop) {
@@ -78,14 +113,12 @@ int main(int argc, char **argv)
         sleep_ms(EG_SCAN_INTERVAL_MS);
     }
 
-    if (!g_dry_run)
-        responder_cleanup();
-    printf("egrixd stopped\n");
+    shutdown_all();
     return 0;
 }
 
 
-static int setup(const char *policy_path)
+static int setup(const char *policy_path, const char *key_path)
 {
     struct sigaction sa;
     memset(&sa, 0, sizeof(sa));
@@ -101,6 +134,10 @@ static int setup(const char *policy_path)
         return -1;
     }
 
+    g_use_llm = (llm_init(key_path, &g_policy) == 0);
+    if (!g_use_llm)
+        fprintf(stderr, "egrixd: %s not readable, LLM disabled\n", key_path);
+
     if (g_dry_run)
         return 0;
 
@@ -113,6 +150,37 @@ static int setup(const char *policy_path)
         return -1;
     }
     return 0;
+}
+
+/**
+ * 생성되는 스레드가 SIGINT, SIGTERM을 받지 않도록 차단 후 시작
+ * 시그널은 메인 스레드에서만 처리 (nanosleep 중단으로 루프 종료)
+ */
+static int start_engine(void)
+{
+    sigset_t block, old;
+    sigemptyset(&block);
+    sigaddset(&block, SIGINT);
+    sigaddset(&block, SIGTERM);
+    pthread_sigmask(SIG_BLOCK, &block, &old);
+
+    int rc = engine_start(&g_policy, g_dry_run, g_use_llm);
+
+    pthread_sigmask(SIG_SETMASK, &old, NULL);
+    return rc;
+}
+
+static void shutdown_all(void)
+{
+    engine_stop();
+
+    if (!g_dry_run)
+        responder_cleanup();
+    if (g_use_llm) {
+        print_usage();
+        llm_cleanup();
+    }
+    printf("egrixd stopped\n");
 }
 
 static void on_signal(int sig)
@@ -141,17 +209,10 @@ static void scan_once(void)
         g_current[g_n_current++] = c->inode;
     }
     remember_current();
-    fflush(stdout);
 }
 
 static void handle_conn(const struct eg_conn *c)
 {
-    int seen = is_seen(c->inode);
-
-    // dry-run은 kill하지 않으므로 같은 연결 반복 출력 방지
-    if (g_dry_run && seen)
-        return;
-
     // 연결 이후 셸이 소켓을 넘겨받는 경우 대비, 강한 신호는 매 스캔 검사
     pid_t shell_pid = detect_reverse_shell(&g_imap, c);
     if (shell_pid > 0) {
@@ -159,12 +220,14 @@ static void handle_conn(const struct eg_conn *c)
         return;
     }
 
-    if (seen)
+    if (is_seen(c->inode))
         return;
 
     pid_t pid = inode_map_find(&g_imap, c->inode);
     if (pid < 0)
         return; // 권한 부족 또는 이미 종료
+    if (pid == getpid())
+        return; // egrixd 자신의 LLM API 연결
 
     struct eg_proc_info pi;
     if (get_proc_info(pid, &pi) < 0)
@@ -172,35 +235,95 @@ static void handle_conn(const struct eg_conn *c)
 
     const char *reason;
     enum eg_verdict v = detect_policy(&g_policy, c, &pi, &reason);
-    print_event(eg_verdict_str(v), c, &pi, reason);
+    if (v != EG_VERDICT_PENDING) {
+        event_brief(eg_verdict_str(v), c, &pi, reason);
+        return;
+    }
+    judge_with_llm(c, &pi);
 }
 
 static void block_reverse_shell(const struct eg_conn *c, pid_t shell_pid)
 {
+    if (block_requested(c->inode))
+        return;
+
     struct eg_proc_info pi;
     if (get_proc_info(shell_pid, &pi) < 0)
         return;
 
-    print_event("BLOCK", c, &pi, "reverse shell");
-    if (g_dry_run)
+    struct eg_judgement j;
+    memset(&j, 0, sizeof(j));
+    j.verdict = EG_VERDICT_BLOCK;
+    j.confidence = 1.0;
+    snprintf(j.source, sizeof(j.source), "rule");
+    snprintf(j.category, sizeof(j.category), "reverse_shell");
+    snprintf(j.signals, sizeof(j.signals),
+             "shell process, stdin/stdout bound to this TCP connection");
+    snprintf(j.reason, sizeof(j.reason),
+             "Interactive shell I/O is redirected to a remote host.");
+
+    event_judgement(c, &pi, &j);
+    if (engine_submit_block(c, &pi, j.reason) < 0)
+        event_action(c, &pi, "block queue full, request dropped");
+}
+
+/**
+ * 캐시 적중 시 저장된 판정 적용, 미적중 시 LLM 판정 큐에 추가
+ * 같은 키가 판정 중이면 대기 (PENDING 예약으로 중복 호출 방지)
+ */
+static void judge_with_llm(const struct eg_conn *c,
+                           const struct eg_proc_info *pi)
+{
+    struct eg_cache_key key;
+    cache_key_make(&key, c, pi->exe);
+
+    struct eg_judgement hit;
+    if (verdict_cache_lookup(&key, &hit) == 0) {
+        apply_cached(c, pi, &hit);
         return;
-
-    // 소켓을 보유한 모든 프로세스와 그 자손 종료
-    pid_t holders[EG_MAX_HOLDERS];
-    int n = inode_map_find_all(&g_imap, c->inode, holders, EG_MAX_HOLDERS);
-    int killed = 0;
-    for (int i = 0; i < n; i++) {
-        int k = responder_kill_tree(holders[i]);
-        if (k > 0)
-            killed += k;
     }
-    printf("    killed %d process(es)\n", killed);
 
-    if (responder_block_dst(c, g_policy.block_timeout) < 0)
-        printf("    nft: block failed\n");
-    else
-        printf("    nft: destination blocked for %ds\n",
-               g_policy.block_timeout);
+    if (!g_use_llm) {
+        event_brief("PENDING", c, pi, "no matching rule, LLM disabled");
+        return;
+    }
+    if (!verdict_cache_reserve(&key))
+        return; // 다른 스레드가 방금 같은 키 예약
+
+    if (engine_submit_judge(c, pi, &key) < 0) {
+        verdict_cache_remove(&key);
+        event_brief("PENDING", c, pi, "judge queue full, skipped");
+        return;
+    }
+    event_brief("PENDING", c, pi, "no matching rule, sent to LLM");
+}
+
+// 저장된 판정 출력, BLOCK이면 이번 연결도 차단 요청
+static void apply_cached(const struct eg_conn *c,
+                         const struct eg_proc_info *pi,
+                         struct eg_judgement *hit)
+{
+    if (hit->verdict == EG_VERDICT_PENDING)
+        return; // 같은 키 판정 진행 중
+
+    snprintf(hit->source, sizeof(hit->source), "LLM(cached)");
+    event_judgement(c, pi, hit);
+
+    if (hit->verdict == EG_VERDICT_BLOCK)
+        engine_submit_block(c, pi, hit->reason);
+}
+
+// 최근 요청 목록에 있으면 1, 없으면 기록 후 0
+static int block_requested(unsigned long inode)
+{
+    for (int i = 0; i < EG_RECENT_BLOCKS; i++) {
+        if (g_recent_blocks[i] == inode)
+            return 1;
+    }
+
+    g_recent_blocks[g_recent_next] = inode;
+    g_recent_next = (g_recent_next + 1) % EG_RECENT_BLOCKS;
+    return 0;
 }
 
 static int is_seen(unsigned long inode)
@@ -230,23 +353,16 @@ static int cmp_ulong(const void *a, const void *b)
     return 0;
 }
 
-static void print_event(const char *tag, const struct eg_conn *c,
-                        const struct eg_proc_info *pi, const char *reason)
+// LLM 누적 사용량과 예상 비용
+static void print_usage(void)
 {
-    char ts[16];
-    time_t now = time(NULL);
-    struct tm tm;
-    localtime_r(&now, &tm);
-    strftime(ts, sizeof(ts), "%H:%M:%S", &tm);
+    long calls, in_tokens, out_tokens;
+    llm_usage(&calls, &in_tokens, &out_tokens);
 
-    char local[INET6_ADDRSTRLEN + 8];
-    char remote[INET6_ADDRSTRLEN + 8];
-    eg_fmt_endpoint(c->family, &c->laddr, c->lport, local, sizeof(local));
-    eg_fmt_endpoint(c->family, &c->raddr, c->rport, remote, sizeof(remote));
-
-    printf("%s [%s] %s -> %s pid=%d user=%s exe=%s: %s\n",
-           ts, tag, local, remote, (int)pi->pid, pi->user,
-           pi->exe[0] ? pi->exe : pi->comm, reason);
+    double cost = in_tokens / 1e6 * EG_PRICE_INPUT +
+                  out_tokens / 1e6 * EG_PRICE_OUTPUT;
+    printf("LLM usage: %ld call(s), %ld input / %ld output tokens, "
+           "about $%.4f\n", calls, in_tokens, out_tokens, cost);
 }
 
 static void sleep_ms(int ms)
