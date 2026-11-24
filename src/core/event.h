@@ -15,7 +15,7 @@
 #define EG_LOG_WIDTH 80
 #define EG_LOG_CMDLINE_MAX 160 // 로그에 표시할 cmdline 최대 길이
 
-// "[일시][레벨][TAG] comm(pid) -> 원격 | 메시지" 한 줄, level 미만 설정이면 생략
+// "[일시][레벨][TAG] comm(pid) -> 원격 | 메시지" 한 줄, 설정 레벨 미만은 생략
 void event_brief(enum eg_log_level level, const char *tag,
                  const struct eg_conn *c, const struct eg_proc_info *pi,
                  const char *msg);
