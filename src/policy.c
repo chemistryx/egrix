@@ -9,6 +9,8 @@ static int parse_line(char *line, struct eg_policy *out);
 static int add_allow_rule(struct eg_policy *out, const char *exe,
                           const char *port);
 static int set_block_timeout(struct eg_policy *out, const char *value);
+static int set_llm_option(struct eg_policy *out, const char *key,
+                          const char *value);
 
 
 int policy_load(const char *path, struct eg_policy *out)
@@ -19,6 +21,10 @@ int policy_load(const char *path, struct eg_policy *out)
 
     out->n_rules = 0;
     out->block_timeout = EG_DEFAULT_BLOCK_TIMEOUT;
+    snprintf(out->llm_model, sizeof(out->llm_model), "%s",
+             EG_DEFAULT_LLM_MODEL);
+    out->llm_api = EG_LLM_API_RESPONSES;
+    out->llm_threshold = EG_DEFAULT_LLM_THRESHOLD;
 
     char line[1024];
     int lineno = 0;
@@ -68,6 +74,8 @@ static int parse_line(char *line, struct eg_policy *out)
         return add_allow_rule(out, arg1, arg2);
     if (strcmp(key, "block_timeout") == 0 && n == 2)
         return set_block_timeout(out, arg1);
+    if (strncmp(key, "llm_", 4) == 0 && n == 2)
+        return set_llm_option(out, key, arg1);
     return -1;
 }
 
@@ -103,4 +111,33 @@ static int set_block_timeout(struct eg_policy *out, const char *value)
 
     out->block_timeout = (int)sec;
     return 0;
+}
+
+static int set_llm_option(struct eg_policy *out, const char *key,
+                          const char *value)
+{
+    if (strcmp(key, "llm_model") == 0) {
+        snprintf(out->llm_model, sizeof(out->llm_model), "%s", value);
+        return 0;
+    }
+
+    if (strcmp(key, "llm_api") == 0) {
+        if (strcmp(value, "responses") == 0)
+            out->llm_api = EG_LLM_API_RESPONSES;
+        else if (strcmp(value, "chat") == 0)
+            out->llm_api = EG_LLM_API_CHAT;
+        else
+            return -1;
+        return 0;
+    }
+
+    if (strcmp(key, "llm_threshold") == 0) {
+        char *end;
+        double th = strtod(value, &end);
+        if (*end != '\0' || th < 0.0 || th > 1.0)
+            return -1;
+        out->llm_threshold = th;
+        return 0;
+    }
+    return -1;
 }

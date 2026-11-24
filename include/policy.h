@@ -1,6 +1,7 @@
 /**
- * 정책 파일 (허용 목록, 차단 유지 시간)
- * 형식: "allow <exe 실제 경로> <목적지 포트|*>", "block_timeout <초>"
+ * 정책 파일 (허용 목록, 차단 유지 시간, LLM 설정)
+ * 형식: "allow <exe 실제 경로> <목적지 포트|*>", "block_timeout <초>",
+ * "llm_model <이름>", "llm_api responses|chat", "llm_threshold <0~1>"
  * '#' 이후는 주석
  */
 #ifndef EGRIX_POLICY_H
@@ -11,6 +12,15 @@
 #define EG_MAX_RULES 256
 #define EG_RULE_EXE_LEN 512
 #define EG_DEFAULT_BLOCK_TIMEOUT 3600
+#define EG_DEFAULT_LLM_MODEL "gpt-6-luna"
+#define EG_DEFAULT_LLM_THRESHOLD 0.8
+#define EG_MODEL_LEN 64
+
+// OpenAI 엔드포인트 종류
+enum eg_llm_api {
+    EG_LLM_API_RESPONSES, // /v1/responses
+    EG_LLM_API_CHAT, // /v1/chat/completions
+};
 
 struct eg_allow_rule {
     char exe[EG_RULE_EXE_LEN];
@@ -21,6 +31,9 @@ struct eg_policy {
     struct eg_allow_rule rules[EG_MAX_RULES];
     int n_rules;
     int block_timeout; // nft 차단 유지 시간 (초)
+    char llm_model[EG_MODEL_LEN];
+    enum eg_llm_api llm_api;
+    double llm_threshold; // LLM block 실행 최소 confidence
 };
 
 /**
