@@ -7,7 +7,6 @@
 
 #include <stdint.h>
 
-#define EG_WEB_ADDR "127.0.0.1"
 #define EG_WEB_PORT_TRIES 10 // 시작 포트부터 시도할 포트 수
 #define EG_WEB_POLL_MS 500 // 종료 요청 확인 주기
 #define EG_WEB_MAX_REQUEST 8192

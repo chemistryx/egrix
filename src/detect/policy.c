@@ -1,6 +1,7 @@
 // 정책 파일 로드와 허용 목록 조회
 #include "detect/policy.h"
 
+#include <arpa/inet.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,6 +13,7 @@ static int set_block_timeout(struct eg_policy *out, const char *value);
 static int set_llm_option(struct eg_policy *out, const char *key,
                           const char *value);
 static int parse_yes_no(const char *value, int *out);
+static int set_web_addr(struct eg_policy *out, const char *value);
 static int set_web_port(struct eg_policy *out, const char *value);
 
 
@@ -28,6 +30,7 @@ int policy_load(const char *path, struct eg_policy *out)
     out->llm_api = EG_LLM_API_RESPONSES;
     out->llm_threshold = EG_DEFAULT_LLM_THRESHOLD;
     out->hold_pending = 0;
+    snprintf(out->web_addr, sizeof(out->web_addr), "%s", EG_DEFAULT_WEB_ADDR);
     out->web_port = EG_DEFAULT_WEB_PORT;
 
     char line[1024];
@@ -82,6 +85,8 @@ static int parse_line(char *line, struct eg_policy *out)
         return set_llm_option(out, key, arg1);
     if (strcmp(key, "hold_pending") == 0 && n == 2)
         return parse_yes_no(arg1, &out->hold_pending);
+    if (strcmp(key, "web_addr") == 0 && n == 2)
+        return set_web_addr(out, arg1);
     if (strcmp(key, "web_port") == 0 && n == 2)
         return set_web_port(out, arg1);
     return -1;
@@ -159,6 +164,17 @@ static int parse_yes_no(const char *value, int *out)
         *out = 0;
     else
         return -1;
+    return 0;
+}
+
+// IPv4 주소 형식만 허용
+static int set_web_addr(struct eg_policy *out, const char *value)
+{
+    struct in_addr addr;
+    if (inet_pton(AF_INET, value, &addr) != 1)
+        return -1;
+
+    snprintf(out->web_addr, sizeof(out->web_addr), "%s", value);
     return 0;
 }
 

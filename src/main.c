@@ -18,6 +18,8 @@
 #include "scan/tcp_table.h"
 #include "web/web.h"
 
+#include <arpa/inet.h>
+#include <ifaddrs.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdio.h>
@@ -67,6 +69,8 @@ static int block_requested(unsigned long inode);
 static int is_seen(unsigned long inode);
 static void remember_current(void);
 static int cmp_ulong(const void *a, const void *b);
+static void print_dashboard(void);
+static void interface_ips(char *buf, size_t size);
 static void print_usage(void);
 static void sleep_ms(int ms);
 
@@ -110,11 +114,7 @@ int main(int argc, char **argv)
            g_dry_run ? "dry-run" : "enforcing", g_policy.n_rules,
            g_policy.block_timeout, g_use_llm ? g_policy.llm_model : "off",
            g_policy.hold_pending ? ", hold_pending" : "");
-    if (g_web_port > 0)
-        printf("dashboard: http://%s:%d\n", EG_WEB_ADDR, g_web_port);
-    else
-        fprintf(stderr, "egrixd: no free port from %d, dashboard off\n",
-                g_policy.web_port);
+    print_dashboard();
     fflush(stdout);
 
     while (!g_stop) {
@@ -177,7 +177,7 @@ static int start_threads(void)
 
     int rc = engine_start(&g_policy, g_dry_run, g_use_llm);
     if (rc == 0)
-        g_web_port = web_start(EG_WEB_ADDR, (uint16_t)g_policy.web_port);
+        g_web_port = web_start(g_policy.web_addr, (uint16_t)g_policy.web_port);
 
     pthread_sigmask(SIG_SETMASK, &old, NULL);
     return rc;
@@ -379,6 +379,58 @@ static int cmp_ulong(const void *a, const void *b)
     if (x > y)
         return 1;
     return 0;
+}
+
+/**
+ * 대시보드 주소 한 줄 출력
+ * 0.0.0.0이면 접속 가능한 인터페이스 주소를 함께 표시
+ * 루프백이 아닌 주소는 인증 없이 노출되므로 경고 출력
+ */
+static void print_dashboard(void)
+{
+    const char *addr = g_policy.web_addr;
+
+    if (g_web_port < 0) {
+        fprintf(stderr, "egrixd: web server on %s from port %d failed, "
+                        "dashboard off\n", addr, g_policy.web_port);
+        return;
+    }
+
+    if (strcmp(addr, "0.0.0.0") == 0) {
+        char ips[256];
+        interface_ips(ips, sizeof(ips));
+        printf("dashboard on port %d: %s\n", g_web_port, ips);
+    } else {
+        printf("dashboard on http://%s:%d\n", addr, g_web_port);
+    }
+
+    if (strncmp(addr, "127.", 4) != 0)
+        fprintf(stderr, "egrixd: warning: dashboard on %s has no "
+                        "authentication, reachable from the network\n", addr);
+}
+
+// 인터페이스별 IPv4 주소를 ", "로 이어 buf에 저장
+static void interface_ips(char *buf, size_t size)
+{
+    snprintf(buf, size, "all interfaces");
+
+    struct ifaddrs *list;
+    if (getifaddrs(&list) < 0)
+        return;
+
+    buf[0] = '\0';
+    for (struct ifaddrs *it = list; it != NULL; it = it->ifa_next) {
+        if (it->ifa_addr == NULL || it->ifa_addr->sa_family != AF_INET)
+            continue;
+
+        char ip[INET_ADDRSTRLEN];
+        const struct sockaddr_in *sa = (const struct sockaddr_in *)it->ifa_addr;
+        inet_ntop(AF_INET, &sa->sin_addr, ip, sizeof(ip));
+
+        size_t used = strlen(buf);
+        snprintf(buf + used, size - used, "%s%s", used ? ", " : "", ip);
+    }
+    freeifaddrs(list);
 }
 
 // LLM 누적 사용량과 예상 비용
