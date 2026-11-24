@@ -59,6 +59,9 @@ void event_ring_push(enum eg_log_level level, const char *tag,
 int event_ring_read_since(uint64_t since, struct eg_event_record *out,
                           int max);
 
+// 마지막으로 기록한 이벤트 id, 기록이 없으면 0
+uint64_t event_ring_last_id(void);
+
 // 새 이벤트 알림용 fd (pipe 읽기 쪽), 읽기 가능해지면 새 이벤트 있음
 int event_ring_notify_fd(void);
 

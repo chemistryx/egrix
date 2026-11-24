@@ -84,6 +84,14 @@ int event_ring_read_since(uint64_t since, struct eg_event_record *out,
     return count;
 }
 
+uint64_t event_ring_last_id(void)
+{
+    pthread_mutex_lock(&g_lock);
+    uint64_t id = g_last_id;
+    pthread_mutex_unlock(&g_lock);
+    return id;
+}
+
 int event_ring_notify_fd(void)
 {
     return g_pipe[0];
