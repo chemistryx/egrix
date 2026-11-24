@@ -8,8 +8,8 @@
 
 #include <time.h>
 
-#include "detector.h"
-#include "tcp_table.h"
+#include "detect/detector.h"
+#include "scan/tcp_table.h"
 
 #define EG_CACHE_SIZE 1024
 #define EG_CACHE_EXE_LEN 512

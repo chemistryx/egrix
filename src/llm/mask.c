@@ -1,5 +1,5 @@
 // LLM 전송 전 cmdline 비밀 정보 마스킹
-#include "mask.h"
+#include "llm/mask.h"
 
 #include <ctype.h>
 #include <stdio.h>

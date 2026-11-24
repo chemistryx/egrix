@@ -1,5 +1,5 @@
 // /proc 읽기 공통 보조 함수
-#include "procfs.h"
+#include "scan/procfs.h"
 
 #include <ctype.h>
 #include <errno.h>

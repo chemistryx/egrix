@@ -7,10 +7,10 @@
 #ifndef EGRIX_LLM_H
 #define EGRIX_LLM_H
 
-#include "detector.h"
-#include "policy.h"
-#include "proc_info.h"
-#include "tcp_table.h"
+#include "detect/detector.h"
+#include "detect/policy.h"
+#include "scan/proc_info.h"
+#include "scan/tcp_table.h"
 
 #define EG_LLM_TIMEOUT_SEC 20
 #define EG_LLM_CONNECT_TIMEOUT_SEC 5

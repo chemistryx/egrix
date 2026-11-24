@@ -1,5 +1,5 @@
 // 스레드 간 메시지 큐
-#include "queue.h"
+#include "core/queue.h"
 
 #include <stdlib.h>
 #include <string.h>

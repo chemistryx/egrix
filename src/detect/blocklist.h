@@ -7,8 +7,8 @@
 #ifndef EGRIX_BLOCKLIST_H
 #define EGRIX_BLOCKLIST_H
 
-#include "detector.h"
-#include "proc_info.h"
+#include "detect/detector.h"
+#include "scan/proc_info.h"
 
 #define EG_BLOCKLIST_SIZE 256
 

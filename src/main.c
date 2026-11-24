@@ -5,17 +5,17 @@
  * -v: ALLOW 판정도 상세 블록으로 출력
  * 키 파일이 없으면 LLM 없이 실행 (미판정 연결은 PENDING 출력만)
  */
-#include "blocklist.h"
-#include "detector.h"
-#include "engine.h"
-#include "event.h"
-#include "inode_map.h"
-#include "llm.h"
-#include "policy.h"
-#include "proc_info.h"
-#include "responder.h"
-#include "tcp_table.h"
-#include "verdict_cache.h"
+#include "core/engine.h"
+#include "core/event.h"
+#include "detect/blocklist.h"
+#include "detect/detector.h"
+#include "detect/policy.h"
+#include "detect/verdict_cache.h"
+#include "llm/llm.h"
+#include "respond/responder.h"
+#include "scan/inode_map.h"
+#include "scan/proc_info.h"
+#include "scan/tcp_table.h"
 
 #include <pthread.h>
 #include <signal.h>

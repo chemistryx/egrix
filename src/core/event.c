@@ -1,6 +1,6 @@
 // 판정, 대응 이벤트 출력
-#include "event.h"
-#include "mask.h"
+#include "core/event.h"
+#include "llm/mask.h"
 
 #include <pthread.h>
 #include <stdarg.h>

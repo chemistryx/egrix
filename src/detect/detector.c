@@ -1,5 +1,5 @@
 // 아웃바운드 연결 판정
-#include "detector.h"
+#include "detect/detector.h"
 
 #include <arpa/inet.h>
 

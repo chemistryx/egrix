@@ -1,5 +1,5 @@
 // LLM 판정 캐시
-#include "verdict_cache.h"
+#include "detect/verdict_cache.h"
 
 #include <pthread.h>
 #include <stdio.h>

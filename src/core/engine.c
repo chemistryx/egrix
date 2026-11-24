@@ -1,11 +1,11 @@
 // 판정 엔진 스레드 (LLM 워커, 대응기)
-#include "engine.h"
-#include "blocklist.h"
-#include "event.h"
-#include "inode_map.h"
-#include "llm.h"
-#include "queue.h"
-#include "responder.h"
+#include "core/engine.h"
+#include "core/event.h"
+#include "core/queue.h"
+#include "detect/blocklist.h"
+#include "llm/llm.h"
+#include "respond/responder.h"
+#include "scan/inode_map.h"
 
 #include <pthread.h>
 #include <signal.h>

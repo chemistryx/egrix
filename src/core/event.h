@@ -7,9 +7,9 @@
 #ifndef EGRIX_EVENT_H
 #define EGRIX_EVENT_H
 
-#include "detector.h"
-#include "proc_info.h"
-#include "tcp_table.h"
+#include "detect/detector.h"
+#include "scan/proc_info.h"
+#include "scan/tcp_table.h"
 
 #define EG_LOG_WIDTH 80
 #define EG_LOG_CMDLINE_MAX 160 // 로그에 표시할 cmdline 최대 길이

@@ -7,11 +7,11 @@
 #ifndef EGRIX_ENGINE_H
 #define EGRIX_ENGINE_H
 
-#include "detector.h"
-#include "policy.h"
-#include "proc_info.h"
-#include "tcp_table.h"
-#include "verdict_cache.h"
+#include "detect/detector.h"
+#include "detect/policy.h"
+#include "detect/verdict_cache.h"
+#include "scan/proc_info.h"
+#include "scan/tcp_table.h"
 
 #define EG_LLM_WORKERS 2
 #define EG_JUDGE_QUEUE_SIZE 64

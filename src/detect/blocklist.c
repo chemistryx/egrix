@@ -1,5 +1,5 @@
 // LLM이 차단한 프로그램 목록
-#include "blocklist.h"
+#include "detect/blocklist.h"
 
 #include <pthread.h>
 #include <stdio.h>

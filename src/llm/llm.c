@@ -1,6 +1,6 @@
 // OpenAI API 연결 판정
-#include "llm.h"
-#include "mask.h"
+#include "llm/llm.h"
+#include "llm/mask.h"
 
 #include <arpa/inet.h>
 #include <curl/curl.h>

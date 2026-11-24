@@ -1,6 +1,6 @@
 // 소켓 inode -> PID 맵
-#include "inode_map.h"
-#include "procfs.h"
+#include "scan/inode_map.h"
+#include "scan/procfs.h"
 
 #include <dirent.h>
 #include <stdio.h>

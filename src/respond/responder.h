@@ -6,7 +6,7 @@
 #ifndef EGRIX_RESPONDER_H
 #define EGRIX_RESPONDER_H
 
-#include "tcp_table.h"
+#include "scan/tcp_table.h"
 
 #define EG_MAX_PROCS 32768 // kill 대상 탐색 시 /proc 스냅샷 크기
 #define EG_MAX_VICTIMS 256 // 한 번에 kill하는 최대 프로세스 수

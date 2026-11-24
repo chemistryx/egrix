@@ -1,5 +1,5 @@
 // 정책 파일 로드와 허용 목록 조회
-#include "policy.h"
+#include "detect/policy.h"
 
 #include <stdio.h>
 #include <stdlib.h>
