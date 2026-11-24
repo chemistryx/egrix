@@ -71,7 +71,10 @@ static int matches(const struct blocklist_entry *e,
            strcmp(e->cmdline, pi->cmdline) == 0;
 }
 
-// 잠금을 잡은 상태에서 호출, 빈 칸이나 만료 칸 우선, 없으면 만료가 가장 이른 칸
+/**
+ * 잠금을 보유한 상태에서 호출
+ * 빈 칸이나 만료 칸 우선, 없으면 만료가 가장 이른 칸
+ */
 static int free_or_earliest_index(time_t now)
 {
     int earliest = 0;

@@ -157,7 +157,7 @@ static void block_reverse_shell(const struct eg_conn *c, pid_t shell_pid)
                     "block queue full, request dropped");
 }
 
-// 새 연결 판정: 루프백, 허용 목록 이후 LLM 단계
+// 새 연결 판정: 루프백, 허용 목록 검사 후 해당 없으면 LLM 판정 요청
 static void judge_new(const struct eg_conn *c, const struct eg_proc_info *pi,
                       struct eg_judgement *j)
 {
@@ -206,7 +206,7 @@ static void judge_with_llm(const struct eg_conn *c,
         return;
     }
     if (!verdict_cache_reserve(&key))
-        return; // 다른 스레드가 방금 같은 키 예약
+        return; // 다른 스레드가 같은 키를 먼저 예약
 
     if (engine_submit_judge(c, pi, &key) < 0) {
         verdict_cache_remove(&key);

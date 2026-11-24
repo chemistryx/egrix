@@ -1,7 +1,7 @@
 /**
  * 데몬 설정 파일 (기본 conf/egrixd.conf)
  * 형식: "<키> <값>", '#' 이후는 주석
- * 허용 규칙은 policy_file이 가리키는 정책 파일에 별도 작성
+ * 허용 규칙은 policy_file이 가리키는 정책 파일에서 관리
  * 경로 값의 상대 경로는 읽을 때의 현재 디렉터리 기준 절대 경로로 변환
  */
 #ifndef EGRIX_CONFIG_H
@@ -33,10 +33,10 @@ struct eg_config {
     char pid_file[PATH_MAX]; // 중복 실행 방지 잠금 파일 (dry-run 제외)
     char policy_file[PATH_MAX];
     int block_timeout; // nft 차단 유지 시간 (초)
-    int hold_pending; // LLM 판정 동안 프로세스 SIGSTOP 보류
+    int hold_pending; // LLM 판정 동안 프로세스 일시정지(SIGSTOP) 여부
     char llm_model[EG_MODEL_LEN];
     enum eg_llm_api llm_api;
-    double llm_threshold; // LLM block 실행 최소 confidence
+    double llm_threshold; // LLM block을 실제 차단으로 실행하는 최소 confidence
     char web_addr[EG_ADDR_LEN]; // 대시보드 수신 주소, 루프백 외에는 외부 노출
     int web_port; // 대시보드 포트, 사용 중이면 시작 실패
     enum eg_log_level log_level;

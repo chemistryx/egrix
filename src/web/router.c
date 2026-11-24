@@ -145,7 +145,7 @@ static int send_error(int fd, const char *path, int status,
     return status;
 }
 
-// GET /, 대시보드 화면 (화면 구현 전까지 안내 문구)
+// GET /, 대시보드 화면 (현재는 안내 문구만 출력)
 static int handle_index(int fd, const struct eg_http_request *req,
                         struct eg_route_result *res)
 {

@@ -155,7 +155,7 @@ static void handle_ready(const struct pollfd *pfds, const int *slots, int n)
     for (int i = EG_POLL_FIRST_CLIENT; i < n; i++) {
         struct client *c = &g_clients[slots[i]];
         if (pfds[i].revents == 0 || c->fd < 0)
-            continue; // broadcast 중 닫힌 연결 포함
+            continue; // broadcast 중 닫힌 연결도 건너뜀
         if (c->streaming)
             read_stream_client(c);
         else
@@ -213,7 +213,7 @@ static void read_client(struct client *c)
     if (rc == EG_HTTP_INCOMPLETE && c->len < sizeof(c->buf) - 1)
         return; // 나머지 조각 대기
     if (rc == EG_HTTP_INCOMPLETE)
-        rc = 431; // 버퍼가 찼는데도 헤더 끝 없음
+        rc = 431; // 버퍼가 가득 찼지만 헤더 끝 없음
 
     set_blocking_for_send(c->fd);
     if (rc != 0) {
@@ -304,7 +304,7 @@ static int send_batch(struct client *c, int n)
 }
 
 /**
- * 요청 시간 제한 초과 연결 정리, 오래 조용한 스트림에 ping 전송
+ * 요청 시간 제한 초과 연결 정리, 오래 전송이 없던 스트림에 ping 전송
  * 아무것도 보내지 않은 연결은 브라우저의 미리 연결(preconnect)이므로
  * 응답 없이 종료, 요청 도중 멈춘 연결은 408 응답
  */

@@ -115,7 +115,7 @@ static void read_cmdline(pid_t pid, char *out, size_t size)
         out[--n] = '\0';
 }
 
-// 부모 comm 목록, PID 1 또는 EG_MAX_CHAIN 단계에서 중단
+// 부모 comm 목록, PID 1에 닿거나 EG_MAX_CHAIN개를 채우면 중단
 static void build_chain(pid_t ppid, struct eg_proc_info *out)
 {
     pid_t cur = ppid;

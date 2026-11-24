@@ -2,7 +2,7 @@
  * 판정 엔진 스레드 (LLM 워커, 대응기)
  * 스캔 루프 -> 판정 큐 -> LLM 워커 x2 -> 판정 캐시, 이벤트
  * 스캔 루프, LLM 워커 -> 차단 큐 -> 대응기 (kill, nft)
- * 스레드 사이는 큐로만 통신 (P1 권한 분리 시 큐를 IPC로 교체)
+ * 스레드 사이는 큐로만 통신
  */
 #ifndef EGRIX_ENGINE_H
 #define EGRIX_ENGINE_H

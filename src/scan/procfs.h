@@ -1,6 +1,6 @@
 /**
  * /proc 읽기 공통 보조 함수 (스캐너 내부용)
- * 경로 실패(ENOENT, EACCES)는 -1 또는 0으로 반환, 호출자가 건너뛰는 방식
+ * 경로 실패(ENOENT, EACCES)는 -1 또는 0으로 반환, 호출자가 해당 항목 건너뜀
  */
 #ifndef EGRIX_PROCFS_H
 #define EGRIX_PROCFS_H

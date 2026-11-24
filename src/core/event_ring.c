@@ -53,7 +53,7 @@ void event_ring_push(enum eg_log_level level, const char *tag,
 
     pthread_mutex_unlock(&g_lock);
 
-    // pipe에 1바이트, poll 중인 웹 스레드가 읽기 가능 상태로 깨어남
+    // pipe에 1바이트 기록, poll 중인 웹 스레드가 읽기 가능 상태 감지
     // 버퍼가 가득 찬 경우(EAGAIN)는 이미 알림이 대기 중이므로 무시
     if (g_pipe[1] >= 0) {
         char one = 1;

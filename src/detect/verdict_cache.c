@@ -83,7 +83,7 @@ void verdict_cache_remove(const struct eg_cache_key *key)
 }
 
 
-// 잠금을 잡은 상태에서 호출, 없으면 -1
+// 잠금을 보유한 상태에서 호출, 없으면 -1
 static int find_index(const struct eg_cache_key *key)
 {
     for (int i = 0; i < EG_CACHE_SIZE; i++) {
@@ -95,7 +95,7 @@ static int find_index(const struct eg_cache_key *key)
     return -1;
 }
 
-// 잠금을 잡은 상태에서 호출, 빈 칸 우선, 없으면 가장 오래된 칸
+// 잠금을 보유한 상태에서 호출, 빈 칸 우선, 없으면 가장 오래된 칸
 static int free_or_oldest_index(void)
 {
     int oldest = 0;

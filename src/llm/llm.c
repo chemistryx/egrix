@@ -382,7 +382,8 @@ static CURLcode http_post(const char *body, struct http_buf *resp,
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, (long)EG_LLM_TIMEOUT_SEC);
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT,
                      (long)EG_LLM_CONNECT_TIMEOUT_SEC);
-    curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L); // 멀티스레드 환경 필수
+    // 멀티스레드에서 시간 제한 처리에 시그널 사용 금지
+    curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
     curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
     curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, on_progress);
 

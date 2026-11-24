@@ -247,7 +247,6 @@ static int lock_instance(void)
  * 엔진, 웹 스레드 시작
  * 생성되는 스레드가 SIGINT, SIGTERM, SIGHUP을 받지 않도록 차단 후 시작
  * 시그널은 메인 스레드에서만 처리 (nanosleep 중단으로 루프 종료)
- * 웹 서버 실패(포트 사용 중 등)는 경고 후 대시보드 없이 계속 실행
  */
 static int start_threads(void)
 {

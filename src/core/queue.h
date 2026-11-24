@@ -32,7 +32,7 @@ int queue_push(struct eg_queue *q, const void *item);
  */
 int queue_pop(struct eg_queue *q, void *item);
 
-// 대기 중인 pop 전부 깨움, 이후 push 거부
+// 대기 중인 pop을 모두 재개, 이후 push 거부
 void queue_close(struct eg_queue *q);
 
 #endif // EGRIX_QUEUE_H

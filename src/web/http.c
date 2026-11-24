@@ -42,7 +42,7 @@ int http_listen(const char *addr, uint16_t port)
 
     if (bind(fd, (struct sockaddr *)&sa, sizeof(sa)) < 0 ||
         listen(fd, EG_HTTP_BACKLOG) < 0)
-        return close_keep_errno(fd); // 호출자가 EADDRINUSE 여부 확인
+        return close_keep_errno(fd); // errno 유지, 원인 출력은 호출자 담당
     return fd;
 }
 

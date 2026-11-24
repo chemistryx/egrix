@@ -292,7 +292,7 @@ static int syslog_priority(enum eg_log_level level)
     return LOG_ERR;
 }
 
-// path의 상위 디렉터리가 없으면 생성 (한 단계만), 이미 있으면 0
+// path의 바로 위 디렉터리가 없으면 생성 (그 위는 생성하지 않음), 이미 있으면 0
 static int make_parent_dir(const char *path)
 {
     char dir[PATH_MAX];

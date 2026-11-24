@@ -42,7 +42,7 @@ void log_error(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 
 /**
  * 로그 파일을 추가 모드로 열고 이후 출력을 함께 기록
- * 상위 디렉터리가 없으면 한 단계만 생성 (예: /var/log/egrix)
+ * 바로 위 디렉터리가 없으면 생성 (예: /var/log/egrix)
  * 반환값: 성공 0, 실패 -1 (errno 유지)
  */
 int log_open_file(const char *path);

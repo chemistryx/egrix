@@ -1,7 +1,8 @@
 /**
  * 웹 대시보드 서버 스레드 (연결 계층)
  * poll 이벤트 루프 하나로 여러 연결을 동시에 처리
- * 연결마다 요청 하나를 처리하고 종료, 경로별 처리는 web/router
+ * 연결마다 요청 하나를 처리하고 종료 (SSE 스트림은 연결 유지)
+ * 경로별 처리는 web/router
  */
 #ifndef EGRIX_WEB_H
 #define EGRIX_WEB_H

@@ -50,7 +50,7 @@ int queue_pop(struct eg_queue *q, void *item)
 {
     pthread_mutex_lock(&q->lock);
 
-    // 깨어난 뒤에도 조건 재확인 (spurious wakeup 대비)
+    // 대기에서 반환된 뒤에도 조건 재확인 (spurious wakeup 대비)
     while (q->count == 0 && !q->closed)
         pthread_cond_wait(&q->not_empty, &q->lock);
 
