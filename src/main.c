@@ -42,7 +42,7 @@ static int start_threads(void);
 static void shutdown_all(void);
 static void on_signal(int sig);
 static void print_dashboard(void);
-static void interface_ips(char *buf, size_t size);
+static void interface_urls(char *buf, size_t size, int port);
 static void print_usage(void);
 static void sleep_ms(int ms);
 
@@ -213,29 +213,28 @@ static void print_dashboard(void)
         return;
     }
 
-    if (strcmp(addr, "0.0.0.0") == 0) {
-        char ips[256];
-        interface_ips(ips, sizeof(ips));
-        log_info("dashboard on port %d: %s", g_web_port, ips);
-    } else {
-        log_info("dashboard on http://%s:%d", addr, g_web_port);
-    }
+    char urls[512];
+    snprintf(urls, sizeof(urls), "http://%s:%d", addr, g_web_port);
+    if (strcmp(addr, "0.0.0.0") == 0)
+        interface_urls(urls, sizeof(urls), g_web_port);
+    log_info("dashboard listening on: %s", urls);
 
     if (strncmp(addr, "127.", 4) != 0)
         log_warn("dashboard on %s has no authentication, reachable from "
                  "the network", addr);
 }
 
-// 인터페이스별 IPv4 주소를 ", "로 이어 buf에 저장
-static void interface_ips(char *buf, size_t size)
+/**
+ * 인터페이스별 IPv4 대시보드 주소 "http://IP:포트"를 ", "로 이어 buf에 저장
+ * 목록 조회 실패 또는 IPv4 주소가 없으면 buf 유지
+ */
+static void interface_urls(char *buf, size_t size, int port)
 {
-    snprintf(buf, size, "all interfaces");
-
     struct ifaddrs *list;
     if (getifaddrs(&list) < 0)
         return;
 
-    buf[0] = '\0';
+    int found = 0;
     for (struct ifaddrs *it = list; it != NULL; it = it->ifa_next) {
         if (it->ifa_addr == NULL || it->ifa_addr->sa_family != AF_INET)
             continue;
@@ -244,8 +243,11 @@ static void interface_ips(char *buf, size_t size)
         const struct sockaddr_in *sa = (const struct sockaddr_in *)it->ifa_addr;
         inet_ntop(AF_INET, &sa->sin_addr, ip, sizeof(ip));
 
-        size_t used = strlen(buf);
-        snprintf(buf + used, size - used, "%s%s", used ? ", " : "", ip);
+        // 첫 주소는 기존 내용을 덮어쓰고, 이후 주소는 이어 붙임
+        size_t used = found ? strlen(buf) : 0;
+        snprintf(buf + used, size - used, "%shttp://%s:%d",
+                 found ? ", " : "", ip, port);
+        found = 1;
     }
     freeifaddrs(list);
 }
