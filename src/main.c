@@ -16,6 +16,7 @@
 #include "scan/inode_map.h"
 #include "scan/proc_info.h"
 #include "scan/tcp_table.h"
+#include "web/web.h"
 
 #include <pthread.h>
 #include <signal.h>
@@ -48,9 +49,10 @@ static int g_recent_next;
 static volatile sig_atomic_t g_stop;
 static int g_dry_run;
 static int g_use_llm;
+static int g_web_port = -1; // 실제 대시보드 포트, 실패 시 -1
 
 static int setup(const char *policy_path, const char *key_path);
-static int start_engine(void);
+static int start_threads(void);
 static void shutdown_all(void);
 static void on_signal(int sig);
 static void scan_once(void);
@@ -99,7 +101,7 @@ int main(int argc, char **argv)
 
     if (setup(policy_path, key_path) < 0)
         return 1;
-    if (start_engine() < 0) {
+    if (start_threads() < 0) {
         fprintf(stderr, "egrixd: engine start failed\n");
         return 1;
     }
@@ -108,6 +110,11 @@ int main(int argc, char **argv)
            g_dry_run ? "dry-run" : "enforcing", g_policy.n_rules,
            g_policy.block_timeout, g_use_llm ? g_policy.llm_model : "off",
            g_policy.hold_pending ? ", hold_pending" : "");
+    if (g_web_port > 0)
+        printf("dashboard: http://%s:%d\n", EG_WEB_ADDR, g_web_port);
+    else
+        fprintf(stderr, "egrixd: web server on %s:%d failed, dashboard off\n",
+                EG_WEB_ADDR, EG_WEB_PORT);
     fflush(stdout);
 
     while (!g_stop) {
@@ -155,10 +162,12 @@ static int setup(const char *policy_path, const char *key_path)
 }
 
 /**
+ * 엔진, 웹 스레드 시작
  * 생성되는 스레드가 SIGINT, SIGTERM을 받지 않도록 차단 후 시작
  * 시그널은 메인 스레드에서만 처리 (nanosleep 중단으로 루프 종료)
+ * 웹 서버 실패(포트 사용 중 등)는 경고 후 대시보드 없이 계속 실행
  */
-static int start_engine(void)
+static int start_threads(void)
 {
     sigset_t block, old;
     sigemptyset(&block);
@@ -167,6 +176,8 @@ static int start_engine(void)
     pthread_sigmask(SIG_BLOCK, &block, &old);
 
     int rc = engine_start(&g_policy, g_dry_run, g_use_llm);
+    if (rc == 0)
+        g_web_port = web_start(EG_WEB_ADDR, EG_WEB_PORT);
 
     pthread_sigmask(SIG_SETMASK, &old, NULL);
     return rc;
@@ -174,6 +185,7 @@ static int start_engine(void)
 
 static void shutdown_all(void)
 {
+    web_stop();
     engine_stop();
 
     if (!g_dry_run)
