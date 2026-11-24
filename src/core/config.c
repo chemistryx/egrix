@@ -52,6 +52,7 @@ int config_load(const char *path, struct eg_config *out)
     to_absolute(out->pid_file, sizeof(out->pid_file));
     to_absolute(out->policy_file, sizeof(out->policy_file));
     to_absolute(out->log_file, sizeof(out->log_file));
+    to_absolute(out->api_key_file, sizeof(out->api_key_file));
     return 0;
 }
 
@@ -88,6 +89,9 @@ static int apply_option(struct eg_config *out, const char *key,
         return parse_int(value, 1, 86400 * 30, &out->block_timeout);
     if (strcmp(key, "hold_pending") == 0)
         return parse_yes_no(value, &out->hold_pending);
+    if (strcmp(key, "api_key_file") == 0)
+        return copy_value(value, out->api_key_file,
+                          sizeof(out->api_key_file));
     if (strcmp(key, "llm_threshold") == 0)
         return parse_double(value, 0.0, 1.0, &out->llm_threshold);
     if (strcmp(key, "web_addr") == 0)

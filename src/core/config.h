@@ -26,6 +26,7 @@ struct eg_config {
     char policy_file[PATH_MAX];
     int block_timeout; // nft 차단 유지 시간 (초)
     int hold_pending; // LLM 판정 동안 프로세스 일시정지(SIGSTOP) 여부
+    char api_key_file[PATH_MAX]; // OpenAI API 키 파일, 비어 있으면 LLM 미사용
     double llm_threshold; // LLM block을 실제 차단으로 실행하는 최소 confidence
     char web_addr[EG_ADDR_LEN]; // 대시보드 수신 주소, 루프백 외에는 외부 노출
     int web_port; // 대시보드 포트, 사용 중이면 시작 실패

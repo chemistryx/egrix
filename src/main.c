@@ -1,10 +1,10 @@
 /**
  * egrixd: 아웃바운드 연결 감시 (설정 daemon yes이면 백그라운드 실행)
- * egrixd [-c 설정 파일] [-k API 키 파일] [-n] [-d]
+ * egrixd [-c 설정 파일] [-n] [-d]
  * -n: dry-run, 판정을 화면에만 출력 (root 불필요)
  *   kill, nft, PID 파일, 로그 파일, syslog 미사용
  * -d: DEBUG 레벨로 출력 (설정 파일의 log_level 무시)
- * 키 파일이 없으면 LLM 없이 실행 (미판정 연결은 PENDING 출력만)
+ * API 키 파일(설정 api_key_file)이 없거나 읽을 수 없으면 LLM 없이 실행
  * SIGHUP: 정책 파일 다시 읽기
  */
 #include "core/config.h"
@@ -29,8 +29,6 @@
 #include <time.h>
 #include <unistd.h>
 
-#define EG_DEFAULT_KEY "conf/openai.key"
-
 // 스택 크기 초과 방지
 static struct eg_config g_config;
 static struct eg_policy g_policy;
@@ -40,10 +38,11 @@ static volatile sig_atomic_t g_reload; // SIGHUP 수신, 다음 스캔 전에 �
 static int g_dry_run;
 static int g_use_llm;
 
-static int setup(const char *config_path, const char *key_path, int debug);
+static int setup(const char *config_path, int debug);
 static int load_settings(const char *config_path);
 static int start_daemon(void);
 static int open_logs(void);
+static int init_llm(const char *key_file);
 static int claim_instance(void);
 static int lock_instance(void);
 static int start_threads(void);
@@ -58,18 +57,12 @@ static void sleep_ms(int ms);
 int main(int argc, char **argv)
 {
     const char *config_path = EG_DEFAULT_CONFIG;
-    const char *key_path = EG_DEFAULT_KEY;
+    int debug = 0;
     int opt;
 
-    int debug = 0;
-
-    while ((opt = getopt(argc, argv, "c:k:ndh")) != -1) {
+    while ((opt = getopt(argc, argv, "c:ndh")) != -1) {
         if (opt == 'c') {
             config_path = optarg;
-            continue;
-        }
-        if (opt == 'k') {
-            key_path = optarg;
             continue;
         }
         if (opt == 'n') {
@@ -80,12 +73,11 @@ int main(int argc, char **argv)
             debug = 1;
             continue;
         }
-        fprintf(stderr, "usage: %s [-c config] [-k keyfile] [-n] [-d]\n",
-                argv[0]);
+        fprintf(stderr, "usage: %s [-c config] [-n] [-d]\n", argv[0]);
         return (opt == 'h') ? 0 : 2;
     }
 
-    if (setup(config_path, key_path, debug) < 0)
+    if (setup(config_path, debug) < 0)
         return 1;
     if (start_threads() < 0) {
         log_error("engine start failed");
@@ -117,7 +109,7 @@ int main(int argc, char **argv)
 }
 
 
-static int setup(const char *config_path, const char *key_path, int debug)
+static int setup(const char *config_path, int debug)
 {
     struct sigaction sa;
     memset(&sa, 0, sizeof(sa));
@@ -149,9 +141,7 @@ static int setup(const char *config_path, const char *key_path, int debug)
         return -1;
     }
 
-    g_use_llm = (llm_init(key_path) == 0);
-    if (!g_use_llm)
-        log_warn("%s not readable, LLM disabled", key_path);
+    g_use_llm = init_llm(g_config.api_key_file);
 
     if (g_dry_run)
         return 0;
@@ -190,6 +180,20 @@ static int start_daemon(void)
         return -1;
     }
     return 0;
+}
+
+// 키 파일을 읽어 LLM 판정 준비, 키가 없으면 0 (LLM 없이 실행)
+static int init_llm(const char *key_file)
+{
+    if (key_file[0] == '\0') {
+        log_warn("api_key_file not set, LLM disabled");
+        return 0;
+    }
+    if (llm_init(key_file) < 0) {
+        log_warn("%s not readable, LLM disabled", key_file);
+        return 0;
+    }
+    return 1;
 }
 
 // 설정에 따라 로그 파일과 syslog 열기, dry-run은 화면에만 출력
