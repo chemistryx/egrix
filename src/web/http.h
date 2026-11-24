@@ -66,6 +66,15 @@ int http_send_error(int fd, int status, const char *allow);
 int http_query_get(const char *query, const char *key, char *out,
                    size_t size);
 
+/**
+ * 쿼리 문자열에서 key의 값을 0 이상의 정수로 해석
+ * 반환값: 성공 또는 key 없음 0 (없으면 out 유지), 숫자가 아니면 -1
+ */
+int http_query_u64(const char *query, const char *key, uint64_t *out);
+
+// 숫자로만 구성된 문자열을 정수로 해석, 아니면 -1
+int http_parse_u64(const char *s, uint64_t *out);
+
 // 상태 코드의 문구 (예: 404 -> "Not Found")
 const char *http_status_text(int status);
 

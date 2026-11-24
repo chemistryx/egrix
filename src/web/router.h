@@ -1,8 +1,9 @@
 /**
  * 경로별 요청 처리 (API 계층)
- * 경로: GET / (대시보드), GET /api/status (데몬 상태),
- *   GET /api/connections (현재 아웃바운드 연결과 판정),
- *   GET /api/events?since=N (id가 N보다 큰 최근 판정, 대응 이벤트)
+ *   GET /: 대시보드 화면
+ *   GET /api/status: 데몬 가동 여부와 가동 시간
+ *   GET /api/connections: 지금 열려 있는 아웃바운드 연결과 판정 (연결 표)
+ *   GET /api/events?since=N: 지나간 판정, 대응 기록 (타임라인 첫 로딩)
  * /api/ 응답 형식: 성공 {"status": true, "data": {...}},
  *   실패 {"status": false, "error": "Not Found"}
  * 비 API 경로의 오류는 텍스트 응답

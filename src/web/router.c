@@ -1,12 +1,10 @@
 #include "web/router.h"
 #include "core/conn_state.h"
 #include "core/event_ring.h"
-#include "core/logger.h"
+#include "web/view.h"
 
-#include <ctype.h>
 #include <json-c/json.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -34,19 +32,13 @@ static int send_error(int fd, const char *path, int status,
 static int handle_index(int fd, const struct eg_http_request *req);
 static int handle_status(int fd, const struct eg_http_request *req);
 static int handle_connections(int fd, const struct eg_http_request *req);
-static json_object *conn_entry_json(const struct eg_conn_entry *e);
-static json_object *iso_time(time_t t);
 static int handle_events(int fd, const struct eg_http_request *req);
-static int parse_since(const char *query, uint64_t *out);
-static json_object *event_json(const struct eg_event_record *r);
-static void add_judgement_fields(json_object *obj,
-                                 const struct eg_judgement *j);
 
 static const struct route ROUTES[] = {
-    { "GET", "/", handle_index },
-    { "GET", "/api/status", handle_status },
-    { "GET", "/api/connections", handle_connections },
-    { "GET", "/api/events", handle_events },
+    { "GET", "/", handle_index }, // 대시보드 화면
+    { "GET", "/api/status", handle_status }, // 데몬 상태
+    { "GET", "/api/connections", handle_connections }, // 현재 연결 표
+    { "GET", "/api/events", handle_events }, // 지나간 이벤트 기록
 };
 
 
@@ -135,7 +127,7 @@ static int send_error(int fd, const char *path, int status,
     return status;
 }
 
-// GET /, 대시보드 화면 자리
+// GET /, 대시보드 화면 (화면 구현 전까지 안내 문구)
 static int handle_index(int fd, const struct eg_http_request *req)
 {
     (void)req;
@@ -144,7 +136,10 @@ static int handle_index(int fd, const struct eg_http_request *req)
     return 200;
 }
 
-// GET /api/status, data: {"uptime_sec": N}
+/**
+ * GET /api/status, 데몬 가동 여부 확인 (대시보드 상단 상태, 연결 끊김 감지)
+ * data: {"uptime_sec": N}
+ */
 static int handle_status(int fd, const struct eg_http_request *req)
 {
     (void)req;
@@ -155,7 +150,9 @@ static int handle_status(int fd, const struct eg_http_request *req)
 }
 
 /**
- * GET /api/connections, data: [{연결, 프로세스, 판정}, ...]
+ * GET /api/connections, 지금 열려 있는 아웃바운드 연결과 각 판정
+ * 대시보드 연결 표를 주기적으로 갱신하는 용도, 끊긴 연결은 포함되지 않음
+ * data: [{연결, 프로세스, 판정}, ...]
  * 읽기 잠금 안에서는 JSON 생성만 하고 전송은 잠금 해제 후
  */
 static int handle_connections(int fd, const struct eg_http_request *req)
@@ -167,50 +164,22 @@ static int handle_connections(int fd, const struct eg_http_request *req)
     int n;
     const struct eg_conn_entry *entries = conn_state_list(&n);
     for (int i = 0; i < n; i++)
-        json_object_array_add(list, conn_entry_json(&entries[i]));
+        json_object_array_add(list, view_conn(&entries[i]));
     conn_state_unlock();
 
     return send_api_ok(fd, list);
 }
 
-static json_object *conn_entry_json(const struct eg_conn_entry *e)
-{
-    char local[INET6_ADDRSTRLEN + 8];
-    char remote[INET6_ADDRSTRLEN + 8];
-    const struct eg_conn *c = &e->conn;
-    eg_fmt_endpoint(c->family, &c->laddr, c->lport, local, sizeof(local));
-    eg_fmt_endpoint(c->family, &c->raddr, c->rport, remote, sizeof(remote));
-
-    json_object *obj = json_object_new_object();
-    json_object_object_add(obj, "pid", json_object_new_int(e->pid));
-    json_object_object_add(obj, "process", json_object_new_string(e->comm));
-    json_object_object_add(obj, "user", json_object_new_string(e->user));
-    json_object_object_add(obj, "exe", json_object_new_string(e->exe));
-    json_object_object_add(obj, "local", json_object_new_string(local));
-    json_object_object_add(obj, "remote", json_object_new_string(remote));
-    add_judgement_fields(obj, &e->judgement);
-    json_object_object_add(obj, "first_seen", iso_time(e->first_seen));
-    return obj;
-}
-
-// ISO 8601 로컬 시각 문자열 "2026-11-24T21:30:00"
-static json_object *iso_time(time_t t)
-{
-    struct tm tm;
-    char buf[32];
-    localtime_r(&t, &tm);
-    strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%S", &tm);
-    return json_object_new_string(buf);
-}
-
 /**
- * GET /api/events?since=N, data: {"last_id": M, "events": [...]}
- * since가 없으면 남아 있는 전체, 다음 조회는 since=last_id
+ * GET /api/events?since=N, 지나간 판정과 대응 기록 조회
+ * 대시보드 첫 로딩 시 타임라인을 채우고, 이후 실시간 수신은
+ * /api/events/stream?since=last_id로 이어 받음
+ * data: {"last_id": M, "events": [...]}, since가 없으면 남아 있는 전체
  */
 static int handle_events(int fd, const struct eg_http_request *req)
 {
     uint64_t since = 0;
-    if (parse_since(req->query, &since) < 0)
+    if (http_query_u64(req->query, "since", &since) < 0)
         return send_api_error(fd, 400, NULL);
 
     int n = event_ring_read_since(since, g_events, EG_EVENT_RING_SIZE);
@@ -218,7 +187,7 @@ static int handle_events(int fd, const struct eg_http_request *req)
 
     json_object *list = json_object_new_array();
     for (int i = 0; i < n; i++)
-        json_object_array_add(list, event_json(&g_events[i]));
+        json_object_array_add(list, view_event(&g_events[i]));
 
     json_object *data = json_object_new_object();
     json_object_object_add(data, "last_id", json_object_new_int64(
@@ -227,53 +196,3 @@ static int handle_events(int fd, const struct eg_http_request *req)
     return send_api_ok(fd, data);
 }
 
-// since 쿼리 해석, 없으면 0, 숫자가 아니면 -1
-static int parse_since(const char *query, uint64_t *out)
-{
-    char value[32];
-    if (http_query_get(query, "since", value, sizeof(value)) < 0)
-        return 0;
-
-    if (value[0] == '\0')
-        return -1;
-    for (const char *p = value; *p != '\0'; p++) {
-        if (!isdigit((unsigned char)*p))
-            return -1;
-    }
-    *out = strtoull(value, NULL, 10);
-    return 0;
-}
-
-static json_object *event_json(const struct eg_event_record *r)
-{
-    json_object *obj = json_object_new_object();
-    json_object_object_add(obj, "id", json_object_new_int64((int64_t)r->id));
-    json_object_object_add(obj, "time", iso_time(r->time));
-    json_object_object_add(obj, "level",
-                           json_object_new_string(log_level_name(r->level)));
-    json_object_object_add(obj, "tag", json_object_new_string(r->tag));
-    json_object_object_add(obj, "pid", json_object_new_int(r->pid));
-    json_object_object_add(obj, "process", json_object_new_string(r->comm));
-    json_object_object_add(obj, "user", json_object_new_string(r->user));
-    json_object_object_add(obj, "exe", json_object_new_string(r->exe));
-    json_object_object_add(obj, "remote", json_object_new_string(r->remote));
-    json_object_object_add(obj, "message", json_object_new_string(r->message));
-
-    if (r->has_judgement)
-        add_judgement_fields(obj, &r->judgement);
-    return obj;
-}
-
-static void add_judgement_fields(json_object *obj,
-                                 const struct eg_judgement *j)
-{
-    json_object_object_add(obj, "verdict",
-                           json_object_new_string(eg_verdict_str(j->verdict)));
-    json_object_object_add(obj, "source", json_object_new_string(j->source));
-    json_object_object_add(obj, "confidence",
-                           json_object_new_double(j->confidence));
-    json_object_object_add(obj, "category",
-                           json_object_new_string(j->category));
-    json_object_object_add(obj, "signals", json_object_new_string(j->signals));
-    json_object_object_add(obj, "reason", json_object_new_string(j->reason));
-}

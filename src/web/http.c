@@ -5,6 +5,7 @@
 #include <errno.h>
 #include <netinet/in.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -111,6 +112,26 @@ int http_query_get(const char *query, const char *key, char *out,
             p++;
     }
     return -1;
+}
+
+int http_query_u64(const char *query, const char *key, uint64_t *out)
+{
+    char value[32];
+    if (http_query_get(query, key, value, sizeof(value)) < 0)
+        return 0;
+    return http_parse_u64(value, out);
+}
+
+int http_parse_u64(const char *s, uint64_t *out)
+{
+    if (*s == '\0')
+        return -1;
+    for (const char *p = s; *p != '\0'; p++) {
+        if (!isdigit((unsigned char)*p))
+            return -1;
+    }
+    *out = strtoull(s, NULL, 10);
+    return 0;
 }
 
 const char *http_status_text(int status)

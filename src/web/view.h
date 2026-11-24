@@ -1,0 +1,26 @@
+/**
+ * API 응답용 JSON 변환 (연결 상태, 이벤트 기록)
+ * /api/connections, /api/events, SSE 스트림이 같은 형식 사용
+ * 반환한 json_object는 호출자가 json_object_put 또는 다른 객체에 추가
+ */
+#ifndef EGRIX_VIEW_H
+#define EGRIX_VIEW_H
+
+#include <json-c/json.h>
+
+#include "core/conn_state.h"
+#include "core/event_ring.h"
+
+/**
+ * 연결 항목: pid, process, user, exe, local, remote, 판정 필드, first_seen
+ * 판정 필드: verdict, source, confidence, category, signals, reason
+ */
+json_object *view_conn(const struct eg_conn_entry *e);
+
+/**
+ * 이벤트 기록: id, time, level, tag, pid, process, user, exe, remote, message
+ * 판정 이벤트면 판정 필드 추가
+ */
+json_object *view_event(const struct eg_event_record *r);
+
+#endif // EGRIX_VIEW_H
