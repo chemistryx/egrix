@@ -1,0 +1,8 @@
+# Build outputs
+egrix-scan
+egrixd
+*.o
+
+# API Key
+*.key
+.env
