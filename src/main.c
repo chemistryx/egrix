@@ -5,6 +5,7 @@
  * -v: ALLOW 판정도 상세 블록으로 출력
  * 키 파일이 없으면 LLM 없이 실행 (미판정 연결은 PENDING 출력만)
  */
+#include "blocklist.h"
 #include "detector.h"
 #include "engine.h"
 #include "event.h"
@@ -268,12 +269,22 @@ static void block_reverse_shell(const struct eg_conn *c, pid_t shell_pid)
 }
 
 /**
- * 캐시 적중 시 저장된 판정 적용, 미적중 시 LLM 판정 큐에 추가
+ * 차단 목록 적중 시 즉시 차단, 캐시 적중 시 저장된 판정 적용,
+ * 둘 다 아니면 LLM 판정 큐에 추가
  * 같은 키가 판정 중이면 대기 (PENDING 예약으로 중복 호출 방지)
  */
 static void judge_with_llm(const struct eg_conn *c,
                            const struct eg_proc_info *pi)
 {
+    struct eg_judgement blocked;
+    if (blocklist_match(pi, &blocked) == 0) {
+        // 이전에 차단한 프로그램의 다른 목적지 접속
+        snprintf(blocked.source, sizeof(blocked.source), "blocklist");
+        event_judgement(c, pi, &blocked);
+        engine_submit_block(c, pi, blocked.reason);
+        return;
+    }
+
     struct eg_cache_key key;
     cache_key_make(&key, c, pi->exe);
 

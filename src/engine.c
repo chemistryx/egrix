@@ -1,5 +1,6 @@
 // 판정 엔진 스레드 (LLM 워커, 대응기)
 #include "engine.h"
+#include "blocklist.h"
 #include "event.h"
 #include "inode_map.h"
 #include "llm.h"
@@ -122,7 +123,7 @@ static void *worker_main(void *arg)
 
 /**
  * confidence가 임계값 미만인 block은 REVIEW로 강등
- * 결과를 캐시에 저장하고 block이면 차단 요청
+ * 결과를 캐시에 저장하고 block이면 차단 목록 등록 후 차단 요청
  */
 static void apply_llm_verdict(const struct eg_judge_req *req,
                               struct eg_judgement *j)
@@ -136,8 +137,11 @@ static void apply_llm_verdict(const struct eg_judge_req *req,
     verdict_cache_store(&req->key, j);
     event_judgement(&req->conn, &req->proc, j);
 
-    if (j->verdict == EG_VERDICT_BLOCK)
-        engine_submit_block(&req->conn, &req->proc, j->reason);
+    if (j->verdict != EG_VERDICT_BLOCK)
+        return;
+
+    blocklist_add(&req->proc, j, g_policy->block_timeout);
+    engine_submit_block(&req->conn, &req->proc, j->reason);
 }
 
 static void *responder_main(void *arg)
