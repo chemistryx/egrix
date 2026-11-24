@@ -1,9 +1,6 @@
 /**
- * 웹 대시보드 서버 스레드
- * 접속마다 요청 하나를 처리하고 연결 종료
- * 경로: GET / (대시보드), GET /api/status (데몬 상태 JSON)
- * /api/ 응답 형식: 성공 {"status": true, "data": {...}},
- *   실패 {"status": false, "error": "Not Found"}
+ * 웹 대시보드 서버 스레드 (연결 계층)
+ * 접속마다 요청 하나를 처리하고 연결 종료, 경로별 처리는 web/router
  */
 #ifndef EGRIX_WEB_H
 #define EGRIX_WEB_H
