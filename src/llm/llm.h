@@ -7,7 +7,6 @@
 #ifndef EGRIX_LLM_H
 #define EGRIX_LLM_H
 
-#include "core/config.h"
 #include "detect/detector.h"
 #include "scan/proc_info.h"
 #include "scan/tcp_table.h"
@@ -16,6 +15,7 @@
 #define EG_LLM_CONNECT_TIMEOUT_SEC 5
 #define EG_LLM_MAX_RESPONSE (1024 * 1024)
 #define EG_API_KEY_LEN 256
+#define EG_LLM_MODEL "gpt-6-luna"
 
 // gpt-6-luna 단가 (USD / 1M tokens)
 #define EG_PRICE_INPUT 0.10
@@ -28,7 +28,7 @@
  * 키 파일에 그룹/기타 사용자 권한이 있으면 경고
  * 반환값: 성공 0, 키 파일 읽기 실패 시 -1
  */
-int llm_init(const char *key_path, const struct eg_config *cfg);
+int llm_init(const char *key_path);
 void llm_cleanup(void);
 
 // 진행 중인 요청 중단 (종료 시 대기 시간 단축)

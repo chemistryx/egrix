@@ -14,7 +14,6 @@ static int parse_int(const char *value, long min, long max, int *out);
 static int parse_double(const char *value, double min, double max,
                         double *out);
 static int parse_yes_no(const char *value, int *out);
-static int parse_llm_api(const char *value, enum eg_llm_api *out);
 static int parse_ipv4(const char *value, char *out, size_t size);
 static int copy_value(const char *value, char *out, size_t size);
 static void to_absolute(char *path, size_t size);
@@ -28,9 +27,6 @@ void config_defaults(struct eg_config *out)
              EG_DEFAULT_POLICY_FILE);
     out->block_timeout = EG_DEFAULT_BLOCK_TIMEOUT;
     out->hold_pending = 0;
-    snprintf(out->llm_model, sizeof(out->llm_model), "%s",
-             EG_DEFAULT_LLM_MODEL);
-    out->llm_api = EG_LLM_API_RESPONSES;
     out->llm_threshold = EG_DEFAULT_LLM_THRESHOLD;
     snprintf(out->web_addr, sizeof(out->web_addr), "%s", EG_DEFAULT_WEB_ADDR);
     out->web_port = EG_DEFAULT_WEB_PORT;
@@ -92,10 +88,6 @@ static int apply_option(struct eg_config *out, const char *key,
         return parse_int(value, 1, 86400 * 30, &out->block_timeout);
     if (strcmp(key, "hold_pending") == 0)
         return parse_yes_no(value, &out->hold_pending);
-    if (strcmp(key, "llm_model") == 0)
-        return copy_value(value, out->llm_model, sizeof(out->llm_model));
-    if (strcmp(key, "llm_api") == 0)
-        return parse_llm_api(value, &out->llm_api);
     if (strcmp(key, "llm_threshold") == 0)
         return parse_double(value, 0.0, 1.0, &out->llm_threshold);
     if (strcmp(key, "web_addr") == 0)
@@ -141,17 +133,6 @@ static int parse_yes_no(const char *value, int *out)
         *out = 1;
     else if (strcmp(value, "no") == 0)
         *out = 0;
-    else
-        return -1;
-    return 0;
-}
-
-static int parse_llm_api(const char *value, enum eg_llm_api *out)
-{
-    if (strcmp(value, "responses") == 0)
-        *out = EG_LLM_API_RESPONSES;
-    else if (strcmp(value, "chat") == 0)
-        *out = EG_LLM_API_CHAT;
     else
         return -1;
     return 0;

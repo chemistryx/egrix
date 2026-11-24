@@ -14,7 +14,6 @@
 #include <unistd.h>
 
 #define EG_URL_RESPONSES "https://api.openai.com/v1/responses"
-#define EG_URL_CHAT "https://api.openai.com/v1/chat/completions"
 
 /**
  * 판정 지침, 입력 JSON 값은 감시 대상 호스트에서 수집한 신뢰할 수 없는 데이터
@@ -55,8 +54,6 @@ struct http_buf {
 };
 
 static char g_api_key[EG_API_KEY_LEN];
-static char g_model[EG_MODEL_LEN];
-static enum eg_llm_api g_api;
 static volatile int g_abort;
 
 // 누적 사용량
@@ -74,7 +71,6 @@ static json_object *build_schema(void);
 static json_object *string_schema(void);
 static json_object *enum_schema(const char *const *values, size_t n);
 static void add_format_responses(json_object *req);
-static void add_format_chat(json_object *req, const char *input);
 static CURLcode http_post(const char *body, struct http_buf *resp,
                           long *status);
 static size_t on_write(char *ptr, size_t size, size_t nmemb, void *userdata);
@@ -83,7 +79,6 @@ static int on_progress(void *p, curl_off_t dlt, curl_off_t dln,
 static int parse_response(const char *resp, struct eg_judgement *out);
 static const char *extract_text_responses(json_object *root);
 static const char *find_output_text(json_object *content);
-static const char *extract_text_chat(json_object *root);
 static int parse_verdict(const char *text, struct eg_judgement *out);
 static int verdict_from_word(const char *word, enum eg_verdict *out);
 static void join_indicators(json_object *arr, char *out, size_t size);
@@ -91,13 +86,11 @@ static void add_usage(json_object *root);
 static long get_long(json_object *obj, const char *key);
 
 
-int llm_init(const char *key_path, const struct eg_config *cfg)
+int llm_init(const char *key_path)
 {
     if (load_key(key_path) < 0)
         return -1;
 
-    snprintf(g_model, sizeof(g_model), "%s", cfg->llm_model);
-    g_api = cfg->llm_api;
     g_abort = 0;
 
     // 스레드 생성 전 1회 호출 필요 (스레드 안전하지 않음)
@@ -196,17 +189,12 @@ static char *build_body(const struct eg_conn *c,
         json_object_to_json_string_ext(input, JSON_C_TO_STRING_PLAIN);
 
     json_object *req = json_object_new_object();
-    json_object_object_add(req, "model", json_object_new_string(g_model));
+    json_object_object_add(req, "model", json_object_new_string(EG_LLM_MODEL));
 
-    if (g_api == EG_LLM_API_RESPONSES) {
-        json_object_object_add(req, "instructions",
-                               json_object_new_string(SYSTEM_PROMPT));
-        json_object_object_add(req, "input",
-                               json_object_new_string(input_str));
-        add_format_responses(req);
-    } else {
-        add_format_chat(req, input_str);
-    }
+    json_object_object_add(req, "instructions",
+                           json_object_new_string(SYSTEM_PROMPT));
+    json_object_object_add(req, "input", json_object_new_string(input_str));
+    add_format_responses(req);
 
     char *body = strdup(
         json_object_to_json_string_ext(req, JSON_C_TO_STRING_PLAIN));
@@ -329,36 +317,6 @@ static void add_format_responses(json_object *req)
     json_object_object_add(req, "text", text);
 }
 
-// Chat Completions API: messages와 response_format 지정
-static void add_format_chat(json_object *req, const char *input)
-{
-    json_object *system = json_object_new_object();
-    json_object_object_add(system, "role", json_object_new_string("system"));
-    json_object_object_add(system, "content",
-                           json_object_new_string(SYSTEM_PROMPT));
-
-    json_object *user = json_object_new_object();
-    json_object_object_add(user, "role", json_object_new_string("user"));
-    json_object_object_add(user, "content", json_object_new_string(input));
-
-    json_object *messages = json_object_new_array();
-    json_object_array_add(messages, system);
-    json_object_array_add(messages, user);
-    json_object_object_add(req, "messages", messages);
-
-    json_object *json_schema = json_object_new_object();
-    json_object_object_add(json_schema, "name",
-                           json_object_new_string("verdict"));
-    json_object_object_add(json_schema, "strict", json_object_new_boolean(1));
-    json_object_object_add(json_schema, "schema", build_schema());
-
-    json_object *format = json_object_new_object();
-    json_object_object_add(format, "type",
-                           json_object_new_string("json_schema"));
-    json_object_object_add(format, "json_schema", json_schema);
-    json_object_object_add(req, "response_format", format);
-}
-
 // 전송 결과 반환, HTTP 상태 코드는 status에 저장
 static CURLcode http_post(const char *body, struct http_buf *resp,
                           long *status)
@@ -374,11 +332,7 @@ static CURLcode http_post(const char *body, struct http_buf *resp,
     headers = curl_slist_append(headers, auth);
     headers = curl_slist_append(headers, "Content-Type: application/json");
 
-    const char *url = EG_URL_CHAT;
-    if (g_api == EG_LLM_API_RESPONSES)
-        url = EG_URL_RESPONSES;
-
-    curl_easy_setopt(curl, CURLOPT_URL, url);
+    curl_easy_setopt(curl, CURLOPT_URL, EG_URL_RESPONSES);
     curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
     curl_easy_setopt(curl, CURLOPT_POSTFIELDS, body);
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, on_write);
@@ -439,9 +393,7 @@ static int parse_response(const char *resp, struct eg_judgement *out)
     if (root == NULL)
         return -1;
 
-    const char *text = extract_text_chat(root);
-    if (g_api == EG_LLM_API_RESPONSES)
-        text = extract_text_responses(root);
+    const char *text = extract_text_responses(root);
 
     int rc = -1;
     if (text != NULL)
@@ -494,23 +446,6 @@ static const char *find_output_text(json_object *content)
             return json_object_get_string(text);
     }
     return NULL;
-}
-
-// choices[0].message.content
-static const char *extract_text_chat(json_object *root)
-{
-    json_object *choices, *message, *content;
-    if (!json_object_object_get_ex(root, "choices", &choices))
-        return NULL;
-    if (json_object_array_length(choices) == 0)
-        return NULL;
-
-    json_object *first = json_object_array_get_idx(choices, 0);
-    if (!json_object_object_get_ex(first, "message", &message))
-        return NULL;
-    if (!json_object_object_get_ex(message, "content", &content))
-        return NULL;
-    return json_object_get_string(content);
 }
 
 // 모델 출력 JSON 검증 후 out에 저장

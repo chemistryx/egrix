@@ -95,7 +95,7 @@ int main(int argc, char **argv)
 
     log_info("egrixd started (%s, %d rule(s), block_timeout %ds, LLM %s%s)",
              g_dry_run ? "dry-run" : "enforcing", g_policy.n_rules,
-             g_config.block_timeout, g_use_llm ? g_config.llm_model : "off",
+             g_config.block_timeout, g_use_llm ? EG_LLM_MODEL : "off",
              g_config.hold_pending ? ", hold_pending" : "");
     print_dashboard();
     if (g_config.daemon && !g_dry_run) {
@@ -150,7 +150,7 @@ static int setup(const char *config_path, const char *key_path, int debug)
         return -1;
     }
 
-    g_use_llm = (llm_init(key_path, &g_config) == 0);
+    g_use_llm = (llm_init(key_path) == 0);
     if (!g_use_llm)
         log_warn("%s not readable, LLM disabled", key_path);
 
