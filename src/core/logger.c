@@ -12,12 +12,17 @@
 #include <time.h>
 #include <unistd.h>
 
-// ANSI 색상
-#define EG_COLOR_RED "\033[1;31m"
-#define EG_COLOR_YELLOW "\033[1;33m"
-#define EG_COLOR_GREEN "\033[32m"
-#define EG_COLOR_CYAN "\033[36m"
-#define EG_COLOR_MAGENTA "\033[1;35m"
+// 레벨 색: 줄 전체와 레벨 태그 (38;5;N은 256색)
+#define EG_LEVEL_DEBUG "\033[38;5;244m"
+#define EG_LEVEL_WARN "\033[38;5;173m"
+#define EG_LEVEL_ERROR "\033[38;5;167m"
+
+// 이벤트 태그 색, 레벨 색과 겹치지 않는 색만 사용
+#define EG_TAG_BLOCK "\033[38;5;204m"
+#define EG_TAG_REVIEW "\033[38;5;221m"
+#define EG_TAG_ACTION "\033[38;5;141m"
+#define EG_TAG_ALLOW "\033[38;5;114m"
+#define EG_TAG_PENDING "\033[38;5;74m"
 #define EG_COLOR_RESET "\033[0m"
 
 #define EG_SYSLOG_IDENT "egrixd"
@@ -30,6 +35,7 @@ static int g_syslog; // syslog 기록 여부
 static char g_sys_line[EG_SYSLOG_LINE_MAX]; // 줄바꿈 전까지 모은 syslog 줄
 static size_t g_sys_len;
 static int g_sys_priority = LOG_INFO; // 현재 줄의 syslog 우선순위
+static const char *g_line_color = ""; // 현재 출력 중인 줄의 색, 없으면 ""
 
 static void log_line(enum eg_log_level level, const char *fmt, va_list ap);
 static void log_vprintf(const char *fmt, va_list ap);
@@ -44,6 +50,7 @@ static int syslog_priority(enum eg_log_level level);
 static int make_parent_dir(const char *path);
 static void format_time(char *buf, size_t size);
 static const char *tag_color(const char *tag);
+static const char *line_color(enum eg_log_level level);
 static int use_color(void);
 
 
@@ -166,6 +173,10 @@ void log_lock(void)
 
 void log_unlock(void)
 {
+    if (g_line_color[0] != '\0') {
+        printf("%s", EG_COLOR_RESET);
+        g_line_color = "";
+    }
     fflush(stdout);
     if (g_file != NULL)
         fflush(g_file);
@@ -176,6 +187,10 @@ void log_head(enum eg_log_level level)
 {
     char ts[32];
     format_time(ts, sizeof(ts));
+
+    // DEBUG, WARN, ERROR는 log_unlock까지 이어지는 모든 줄에 색 적용 (터미널만)
+    g_line_color = use_color() ? line_color(level) : "";
+    printf("%s", g_line_color);
 
     // syslog는 자체 시각과 우선순위를 기록하므로 화면과 파일에만 출력
     console_printf("[%s]", ts);
@@ -243,8 +258,10 @@ static void console_vprintf(const char *fmt, va_list ap)
 // 색상 코드는 터미널에만, 파일에는 태그만 기록
 static void console_tag(const char *tag)
 {
+    // 태그 색이 끝나면 줄 색을 다시 적용
     if (use_color())
-        printf("[%s%s%s]", tag_color(tag), tag, EG_COLOR_RESET);
+        printf("[%s%s%s%s]", tag_color(tag), tag, EG_COLOR_RESET,
+               g_line_color);
     else
         printf("[%s]", tag);
 
@@ -320,17 +337,28 @@ static void format_time(char *buf, size_t size)
 
 static const char *tag_color(const char *tag)
 {
-    if (strcmp(tag, "BLOCK") == 0 || strcmp(tag, "ERROR") == 0)
-        return EG_COLOR_RED;
-    if (strcmp(tag, "REVIEW") == 0 || strcmp(tag, "WARN") == 0)
-        return EG_COLOR_YELLOW;
-    if (strcmp(tag, "ALLOW") == 0)
-        return EG_COLOR_GREEN;
+    if (strcmp(tag, "BLOCK") == 0)
+        return EG_TAG_BLOCK;
+    if (strcmp(tag, "REVIEW") == 0)
+        return EG_TAG_REVIEW;
     if (strcmp(tag, "ACTION") == 0)
-        return EG_COLOR_MAGENTA;
-    if (strcmp(tag, "INFO") == 0 || strcmp(tag, "DEBUG") == 0)
-        return ""; // 기본 색
-    return EG_COLOR_CYAN; // PENDING 등
+        return EG_TAG_ACTION;
+    if (strcmp(tag, "ALLOW") == 0)
+        return EG_TAG_ALLOW;
+    if (strcmp(tag, "PENDING") == 0)
+        return EG_TAG_PENDING;
+    return ""; // 레벨 태그 등은 줄 색 그대로
+}
+
+static const char *line_color(enum eg_log_level level)
+{
+    if (level == EG_LOG_ERROR)
+        return EG_LEVEL_ERROR;
+    if (level == EG_LOG_WARN)
+        return EG_LEVEL_WARN;
+    if (level == EG_LOG_DEBUG)
+        return EG_LEVEL_DEBUG;
+    return ""; // INFO는 기본 색
 }
 
 // 표준 출력이 터미널이면 1 (파일, 파이프 출력에는 색상 코드 제외)
