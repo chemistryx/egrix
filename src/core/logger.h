@@ -50,6 +50,9 @@ int log_open_file(const char *path);
 // 로그 파일 닫기, 열린 파일이 없으면 무시
 void log_close_file(void);
 
+// 로그 파일 fd, 없으면 -1 (시그널 핸들러에서 write()로 직접 기록할 때 사용)
+int log_fd(void);
+
 // syslog 기록 시작 (ident "egrixd", facility daemon)
 void log_open_syslog(void);
 void log_close_syslog(void);

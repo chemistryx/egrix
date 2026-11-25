@@ -31,6 +31,7 @@
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static enum eg_log_level g_level = EG_LOG_INFO;
 static FILE *g_file; // 로그 파일, 미설정 시 NULL
+static volatile int g_file_fd = -1; // g_file의 fd, 시그널 핸들러용
 static int g_syslog; // syslog 기록 여부
 static char g_sys_line[EG_SYSLOG_LINE_MAX]; // 줄바꿈 전까지 모은 syslog 줄
 static size_t g_sys_len;
@@ -134,6 +135,7 @@ int log_open_file(const char *path)
 
     log_lock();
     g_file = fp;
+    g_file_fd = fd;
     log_unlock();
     return 0;
 }
@@ -142,10 +144,16 @@ void log_close_file(void)
 {
     log_lock();
     if (g_file != NULL) {
+        g_file_fd = -1;
         fclose(g_file);
         g_file = NULL;
     }
     log_unlock();
+}
+
+int log_fd(void)
+{
+    return g_file_fd;
 }
 
 void log_open_syslog(void)
