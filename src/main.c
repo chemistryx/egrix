@@ -10,8 +10,10 @@
  * 시그널
  *   SIGINT, SIGTERM: 정상 종료 (nft 차단 규칙 삭제)
  *   SIGHUP: 재시작 없이 정책 파일(policy_file)을 다시 읽어 허용 목록 갱신
+ *   SIGSEGV 등 fatal signal: 로그에 한 줄 기록 후 원래 동작으로 종료
  */
 #include "core/config.h"
+#include "core/crash.h"
 #include "core/daemon.h"
 #include "core/engine.h"
 #include "core/event_ring.h"
@@ -139,6 +141,7 @@ static int setup(const char *config_path, int verbose)
         return -1;
     if (open_logs() < 0)
         return -1;
+    crash_handler_install();
     if (claim_instance() < 0)
         return -1;
 
