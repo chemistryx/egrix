@@ -1,9 +1,11 @@
 #include "respond/responder.h"
+#include "core/logger.h"
 #include "scan/procfs.h"
 
 #include <arpa/inet.h>
 #include <dirent.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -47,6 +49,10 @@ static struct proc_pair g_procs[EG_MAX_PROCS]; // 대응기 스레드 전용
 static int g_n_procs;
 
 static int run_nft(const char *script);
+static void exec_nft(int in_fd, int out_fd);
+static void read_output(int fd, char *buf, size_t size);
+static void report_nft(int status, char *output);
+static int make_pipe(int fds[2]);
 static int write_all(int fd, const char *buf, size_t len);
 static const char *dst_to_nft(const struct eg_conn *c, char *ip, size_t len);
 static void snapshot_procs(void);
@@ -105,31 +111,38 @@ int responder_block_dst(const struct eg_conn *c, int timeout)
 /**
  * nft -f - 실행 후 script를 stdin으로 전달
  * 셸을 거치지 않으므로 인자 주입 없음
+ * nft의 stdout, stderr는 pipe로 받아 종료 후 로그로 기록
  */
 static int run_nft(const char *script)
 {
-    int fds[2];
-    if (pipe(fds) < 0)
+    int in[2], out[2];
+    if (make_pipe(in) < 0)
         return -1;
+    if (make_pipe(out) < 0) {
+        close(in[0]);
+        close(in[1]);
+        return -1;
+    }
 
     pid_t child = fork();
+    if (child == 0)
+        exec_nft(in[0], out[1]); // 반환하지 않음
+
+    close(in[0]);
+    close(out[1]);
     if (child < 0) {
-        close(fds[0]);
-        close(fds[1]);
+        close(in[1]);
+        close(out[0]);
         return -1;
     }
 
-    if (child == 0) {
-        dup2(fds[0], STDIN_FILENO);
-        close(fds[0]);
-        close(fds[1]);
-        execlp("nft", "nft", "-f", "-", (char *)NULL);
-        _exit(127); // exec 실패
-    }
+    int write_ok = write_all(in[1], script, strlen(script));
+    close(in[1]); // nft에 EOF 전달
 
-    close(fds[0]);
-    int write_ok = write_all(fds[1], script, strlen(script));
-    close(fds[1]); // nft에 EOF 전달
+    // nft는 입력을 끝까지 읽은 뒤 출력하므로 쓰기 완료 후 읽어도 대기 없음
+    char output[2048];
+    read_output(out[0], output, sizeof(output));
+    close(out[0]);
 
     int status;
     while (waitpid(child, &status, 0) < 0) {
@@ -137,10 +150,76 @@ static int run_nft(const char *script)
             return -1;
     }
 
+    report_nft(status, output);
     if (write_ok < 0)
         return -1;
     if (!WIFEXITED(status) || WEXITSTATUS(status) != 0)
         return -1;
+    return 0;
+}
+
+// 자식: pipe를 stdin과 stdout, stderr에 연결하고 nft 실행
+static void exec_nft(int in_fd, int out_fd)
+{
+    dup2(in_fd, STDIN_FILENO);
+    dup2(out_fd, STDOUT_FILENO);
+    dup2(out_fd, STDERR_FILENO);
+    execlp("nft", "nft", "-f", "-", (char *)NULL);
+    _exit(127); // exec 실패
+}
+
+// EOF까지 읽어 buf에 저장 ('\0' 종료), buf를 넘치는 부분은 버림
+static void read_output(int fd, char *buf, size_t size)
+{
+    size_t len = 0;
+    char chunk[256];
+
+    for (;;) {
+        ssize_t n = read(fd, chunk, sizeof(chunk));
+        if (n < 0 && errno == EINTR)
+            continue;
+        if (n <= 0)
+            break;
+
+        size_t keep = size - 1 - len;
+        if ((size_t)n < keep)
+            keep = (size_t)n;
+        memcpy(buf + len, chunk, keep);
+        len += keep;
+    }
+    buf[len] = '\0';
+}
+
+/**
+ * nft 출력을 줄 단위로 로그 기록, 실패면 ERROR, 성공인데 출력이 있으면 WARN
+ * exec 실패(종료 코드 127)는 nft 미설치로 안내
+ */
+static void report_nft(int status, char *output)
+{
+    int failed = !WIFEXITED(status) || WEXITSTATUS(status) != 0;
+    if (WIFEXITED(status) && WEXITSTATUS(status) == 127 && output[0] == '\0') {
+        log_error("nft not found (nftables package required)");
+        return;
+    }
+
+    char *save;
+    char *line = strtok_r(output, "\n", &save);
+    while (line != NULL) {
+        if (failed)
+            log_error("nft: %s", line);
+        else
+            log_warn("nft: %s", line);
+        line = strtok_r(NULL, "\n", &save);
+    }
+}
+
+// 양쪽 FD_CLOEXEC pipe (자식은 dup2로 받은 fd만 유지)
+static int make_pipe(int fds[2])
+{
+    if (pipe(fds) < 0)
+        return -1;
+    fcntl(fds[0], F_SETFD, FD_CLOEXEC);
+    fcntl(fds[1], F_SETFD, FD_CLOEXEC);
     return 0;
 }
 
