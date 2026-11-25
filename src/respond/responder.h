@@ -17,8 +17,8 @@
  */
 int responder_init(void);
 
-// inet egrix 테이블 삭제
-void responder_cleanup(void);
+// inet egrix 테이블 삭제, 실패 시 -1
+int responder_cleanup(void);
 
 /**
  * pid와 그 자손 전체 SIGKILL

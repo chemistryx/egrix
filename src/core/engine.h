@@ -37,8 +37,11 @@ struct eg_block_req {
  */
 int engine_start(const struct eg_config *cfg, int dry_run, int use_llm);
 
-// 큐 닫기, 진행 중인 LLM 요청 중단, 스레드 종료 대기, 보류 프로세스 재개
-void engine_stop(void);
+/**
+ * 큐 닫기, 진행 중인 LLM 요청 중단, 스레드 종료 대기, 보류 프로세스 재개
+ * 반환값: 재개한 보류 프로세스 수
+ */
+int engine_stop(void);
 
 /**
  * 판정 큐에 추가, 가득 찼으면 -1

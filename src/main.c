@@ -39,6 +39,7 @@ static struct eg_policy g_policy;
 
 static volatile sig_atomic_t g_stop;
 static volatile sig_atomic_t g_reload; // SIGHUP 수신, 다음 스캔 전에 재적재
+static volatile sig_atomic_t g_stop_signal; // 종료를 요청한 시그널 번호
 static int g_dry_run;
 static int g_use_llm;
 
@@ -53,6 +54,7 @@ static int start_threads(void);
 static void shutdown_all(void);
 static void on_signal(int sig);
 static void reload(void);
+static const char *signal_name(int sig);
 static void print_dashboard(void);
 static void interface_urls(char *buf, size_t size, int port);
 static void sleep_ms(int ms);
@@ -274,15 +276,24 @@ static int start_threads(void)
 
 static void shutdown_all(void)
 {
-    web_stop();
-    engine_stop();
+    log_info("received %s, shutting down", signal_name(g_stop_signal));
 
-    if (!g_dry_run)
-        responder_cleanup();
+    web_stop();
+    int resumed = engine_stop();
+    if (resumed > 0)
+        log_info("resumed %d held process(es)", resumed);
+
+    if (!g_dry_run) {
+        if (responder_cleanup() == 0)
+            log_info("nft table inet egrix removed");
+        else
+            log_error("nft table inet egrix removal failed");
+    }
+
     if (g_use_llm)
         llm_cleanup();
     event_ring_close();
-    log_info("egrixd stopped");
+    log_info("shutdown complete");
     pidfile_unlock();
     log_close_file();
     log_close_syslog();
@@ -294,7 +305,17 @@ static void on_signal(int sig)
         g_reload = 1;
         return;
     }
+    g_stop_signal = sig;
     g_stop = 1;
+}
+
+static const char *signal_name(int sig)
+{
+    if (sig == SIGINT)
+        return "SIGINT";
+    if (sig == SIGTERM)
+        return "SIGTERM";
+    return "signal";
 }
 
 /**

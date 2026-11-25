@@ -58,9 +58,9 @@ int responder_init(void)
     return run_nft(NFT_INIT_SCRIPT);
 }
 
-void responder_cleanup(void)
+int responder_cleanup(void)
 {
-    run_nft(NFT_CLEANUP_SCRIPT);
+    return run_nft(NFT_CLEANUP_SCRIPT);
 }
 
 int responder_kill_tree(pid_t pid)

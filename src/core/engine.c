@@ -38,7 +38,7 @@ static void execute_block(const struct eg_block_req *req);
 static int kill_holders(unsigned long inode);
 static pid_t hold_process(pid_t pid);
 static void unhold_process(pid_t pid, int resume);
-static void release_all(void);
+static int release_all(void);
 
 
 int engine_start(const struct eg_config *cfg, int dry_run, int use_llm)
@@ -68,7 +68,7 @@ int engine_start(const struct eg_config *cfg, int dry_run, int use_llm)
     return 0;
 }
 
-void engine_stop(void)
+int engine_stop(void)
 {
     // 워커가 차단 요청을 보낼 수 있으므로 워커 종료 후 차단 큐 닫기
     llm_abort();
@@ -80,10 +80,11 @@ void engine_stop(void)
     pthread_join(g_responder, NULL);
 
     // 판정 큐에 남은 요청의 보류 프로세스까지 재개
-    release_all();
+    int resumed = release_all();
 
     queue_destroy(&g_judge_queue);
     queue_destroy(&g_block_queue);
+    return resumed;
 }
 
 int engine_submit_judge(const struct eg_conn *c, const struct eg_proc_info *pi,
@@ -269,11 +270,14 @@ static void unhold_process(pid_t pid, int resume)
     pthread_mutex_unlock(&g_held_lock);
 }
 
-static void release_all(void)
+// 보류 목록의 모든 프로세스에 SIGCONT, 재개한 수 반환
+static int release_all(void)
 {
     pthread_mutex_lock(&g_held_lock);
-    for (int i = 0; i < g_n_held; i++)
+    int n = g_n_held;
+    for (int i = 0; i < n; i++)
         kill(g_held[i], SIGCONT);
     g_n_held = 0;
     pthread_mutex_unlock(&g_held_lock);
+    return n;
 }
