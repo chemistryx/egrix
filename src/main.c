@@ -239,7 +239,7 @@ static int claim_instance(void)
     return 0;
 }
 
-// PID 파일 잠금, 이미 실행 중이면 그 PID 출력
+// PID 파일 잠금, 이미 실행 중이면 해당 PID 출력
 static int lock_instance(void)
 {
     pid_t holder = 0;

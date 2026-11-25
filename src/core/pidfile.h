@@ -11,7 +11,7 @@
 
 /**
  * path를 열어 잠그고 현재 PID 기록
- * 반환값: 성공 0, 다른 프로세스가 잠금 보유 1 (holder에 그 PID 저장),
+ * 반환값: 성공 0, 다른 프로세스가 잠금 보유 1 (holder에 해당 PID 저장),
  *   실패 -1 (errno 유지)
  */
 int pidfile_lock(const char *path, pid_t *holder);
