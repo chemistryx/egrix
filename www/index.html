@@ -151,6 +151,37 @@
   .v-error {
     background: var(--error);
   }
+
+  tbody tr.row {
+    cursor: pointer;
+  }
+
+  tbody tr.row:hover {
+    background: var(--bg);
+  }
+
+  tr.detail td {
+    padding: 4px 8px 12px 40px;
+    background: var(--bg);
+    white-space: normal;
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 2px 16px;
+    margin: 0;
+  }
+
+  dt {
+    color: var(--muted);
+  }
+
+  dd {
+    margin: 0;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    word-break: break-all;
+  }
 </style>
 </head>
 <body>
@@ -206,6 +237,10 @@
   const CONN_INTERVAL_MS = 2000;
   const EVENT_RETRY_MS = 3000;
   const MAX_EVENTS = 200; // 화면에 남기는 최근 이벤트 수
+
+  // 상세를 펼친 줄 (연결 표는 다시 그려도 펼친 상태 유지)
+  const openConns = new Set();
+  const openEvents = new Set();
 
   // 위험한 판정이 위로 오도록 정렬 순서
   const VERDICT_ORDER = { BLOCK: 0, REVIEW: 1, PENDING: 2, ALLOW: 3 };
@@ -269,6 +304,75 @@
     return td;
   }
 
+  /**
+   * 상세 행 생성, fields는 [이름, 값] 목록 (값이 비면 생략)
+   * 값은 textContent로만 넣음 (XSS 방지)
+   */
+  function detailRow(fields, colspan) {
+    const dl = document.createElement("dl");
+    for (const [name, value] of fields) {
+      if (!value)
+        continue;
+      const dt = document.createElement("dt");
+      const dd = document.createElement("dd");
+      dt.textContent = name;
+      dd.textContent = value;
+      dl.append(dt, dd);
+    }
+
+    const td = document.createElement("td");
+    td.colSpan = colspan;
+    td.appendChild(dl);
+
+    const tr = document.createElement("tr");
+    tr.className = "detail";
+    tr.appendChild(td);
+    return tr;
+  }
+
+  /**
+   * 줄을 클릭하면 상세 행을 펼치거나 접음
+   * opened는 펼친 줄의 키 집합 (다시 그릴 때 상태 유지용)
+   */
+  function makeExpandable(tr, key, opened, makeDetail) {
+    tr.classList.add("row");
+    tr.addEventListener("click", () => {
+      const next = tr.nextElementSibling;
+      if (opened.has(key)) {
+        opened.delete(key);
+        if (next && next.classList.contains("detail"))
+          next.remove();
+        return;
+      }
+      opened.add(key);
+      tr.after(makeDetail());
+    });
+  }
+
+  function connDetail(conn) {
+    return detailRow([
+      ["exe", conn.exe],
+      ["cmdline", conn.cmdline],
+      ["parent", conn.parent],
+      ["cwd", conn.cwd],
+      ["local", conn.local],
+      ["signals", conn.signals],
+      ["reason", conn.reason],
+    ], 7);
+  }
+
+  function eventDetail(ev) {
+    return detailRow([
+      ["exe", ev.exe],
+      ["cmdline", ev.cmdline],
+      ["parent", ev.parent],
+      ["cwd", ev.cwd],
+      ["signals", ev.signals],
+      ["reason", ev.reason],
+      ["message", ev.message],
+    ], 5);
+  }
+
   // "LLM 0.92", "LLM(cached) 0.92", "rule", 판정 대기 중이면 "-"
   function judgedBy(conn) {
     if (conn.verdict === "PENDING")
@@ -305,6 +409,11 @@
       );
       tr.cells[3].classList.add("mono");
       rows.appendChild(tr);
+
+      const key = `${conn.pid} ${conn.local} ${conn.remote}`;
+      makeExpandable(tr, key, openConns, () => connDetail(conn));
+      if (openConns.has(key))
+        rows.appendChild(connDetail(conn));
     }
 
     document.getElementById("conn-title").textContent =
@@ -326,7 +435,7 @@
   }
 
   // 판정 이벤트는 "LLM 0.92 c2" 형식, 그 외(ACTION, ERROR 등)는 메시지
-  function eventDetail(ev) {
+  function eventSummary(ev) {
     if (!ev.verdict)
       return ev.message;
     const parts = [judgedBy(ev)];
@@ -342,9 +451,10 @@
       badgeCell(ev.tag),
       cell(`${ev.process} (${ev.pid})`, ev.exe),
       cell(ev.remote),
-      cell(eventDetail(ev), ev.reason || ev.message)
+      cell(eventSummary(ev))
     );
     tr.cells[3].classList.add("mono");
+    makeExpandable(tr, ev.id, openEvents, () => eventDetail(ev));
     return tr;
   }
 
@@ -352,8 +462,8 @@
   function addEvent(ev) {
     const rows = document.getElementById("event-rows");
     rows.prepend(eventRow(ev));
-    while (rows.rows.length > MAX_EVENTS)
-      rows.deleteRow(-1);
+    while (rows.querySelectorAll("tr.row").length > MAX_EVENTS)
+      rows.lastElementChild.remove();
     document.getElementById("event-empty").textContent = "";
   }
 
