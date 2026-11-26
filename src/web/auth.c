@@ -42,6 +42,11 @@ int auth_enabled(void)
     return g_enabled;
 }
 
+const char *auth_user(void)
+{
+    return g_user;
+}
+
 int auth_check(const char *user, const char *password)
 {
     if (!g_enabled)

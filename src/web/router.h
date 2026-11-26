@@ -5,8 +5,9 @@
  *   GET /api/connections: 지금 열려 있는 아웃바운드 연결과 판정 (연결 표)
  *   GET /api/events?since=N: 지나간 판정, 대응 기록 (타임라인 첫 로딩)
  *   GET /api/events/stream: 새 판정, 대응 실시간 수신 (타임라인 갱신, SSE)
+ *   GET /api/session: 현재 로그인 상태
  *   POST /api/login, /api/logout: 대시보드 로그인, 로그아웃 (web/auth)
- * 인증을 쓰면 /login.html, /api/login 외에는 세션 쿠키 필요
+ * 인증을 쓰면 /login.html, /api/login, /api/session 외에는 세션 쿠키 필요
  * /api/ 응답 형식: 성공 {"status": true, "data": {...}},
  *   실패 {"status": false, "error": "Not Found"}
  * 비 API 경로의 오류는 텍스트 응답

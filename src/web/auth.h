@@ -25,6 +25,9 @@ void auth_init(const char *user, const char *password);
 // 인증 사용 중이면 1
 int auth_enabled(void);
 
+// 설정한 로그인 아이디, 인증을 쓰지 않으면 ""
+const char *auth_user(void);
+
 // 아이디와 비밀번호가 모두 맞으면 1, 하나라도 틀리면 0
 int auth_check(const char *user, const char *password);
 

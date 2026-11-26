@@ -46,6 +46,8 @@ static int has_session(const struct eg_http_request *req);
 static int deny(int fd, const char *path);
 static int send_redirect(int fd, int status, const char *location,
                          const char *cookie);
+static int handle_session(int fd, const struct eg_http_request *req,
+                          struct eg_route_result *res);
 static int handle_login(int fd, const struct eg_http_request *req,
                         struct eg_route_result *res);
 static int handle_logout(int fd, const struct eg_http_request *req,
@@ -64,6 +66,7 @@ static const struct route ROUTES[] = {
     { "GET", "/api/connections", handle_connections }, // 현재 연결 표
     { "GET", "/api/events", handle_events }, // 지나간 이벤트 기록
     { "GET", "/api/events/stream", handle_stream }, // 새 이벤트 실시간 수신
+    { "GET", "/api/session", handle_session }, // 현재 로그인 상태
     { "POST", "/api/login", handle_login }, // 로그인 폼 전송
     { "POST", "/api/logout", handle_logout }, // 로그아웃
 };
@@ -127,7 +130,9 @@ static int is_api_path(const char *path)
 // 로그인 없이 접근 가능한 경로
 static int is_public_path(const char *path)
 {
-    return strcmp(path, EG_LOGIN_PAGE) == 0 || strcmp(path, "/api/login") == 0;
+    return strcmp(path, EG_LOGIN_PAGE) == 0 ||
+           strcmp(path, "/api/login") == 0 ||
+           strcmp(path, "/api/session") == 0;
 }
 
 static int has_session(const struct eg_http_request *req)
@@ -312,6 +317,22 @@ static int handle_stream(int fd, const struct eg_http_request *req,
     if (sse_send_headers(fd) == 0)
         res->stream = 1;
     return 200;
+}
+
+/**
+ * GET /api/session, 현재 요청의 로그인 상태 (로그인 없이 접근 가능)
+ * data: {"user": 로그인한 아이디, 로그인하지 않았거나 인증을 쓰지 않으면 null}
+ */
+static int handle_session(int fd, const struct eg_http_request *req,
+                          struct eg_route_result *res)
+{
+    (void)res;
+    json_object *data = json_object_new_object();
+    json_object *user = NULL;
+    if (auth_enabled() && has_session(req))
+        user = json_object_new_string(auth_user());
+    json_object_object_add(data, "user", user);
+    return send_api_ok(fd, data);
 }
 
 /**
