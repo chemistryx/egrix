@@ -17,6 +17,7 @@ static void fill_record(struct eg_event_record *r, enum eg_log_level level,
                         const struct eg_proc_info *pi,
                         const struct eg_judgement *judgement,
                         const char *message);
+static uint64_t oldest_id(void);
 static void count_tag(const char *tag);
 static void set_nonblock_cloexec(int fd);
 
@@ -70,19 +71,34 @@ int event_ring_read_since(uint64_t since, struct eg_event_record *out,
 {
     pthread_mutex_lock(&g_lock);
 
-    // 남아 있는 가장 오래된 id
-    uint64_t oldest = 1;
-    if (g_last_id > EG_EVENT_RING_SIZE)
-        oldest = g_last_id - EG_EVENT_RING_SIZE + 1;
-
     uint64_t from = since + 1;
-    if (from < oldest)
-        from = oldest; // 이미 덮어쓴 구간은 건너뜀
+    if (from < oldest_id())
+        from = oldest_id(); // 이미 덮어쓴 구간은 건너뜀
 
     int count = 0;
     for (uint64_t id = from; id <= g_last_id && count < max; id++)
         out[count++] = g_ring[id % EG_EVENT_RING_SIZE];
 
+    pthread_mutex_unlock(&g_lock);
+    return count;
+}
+
+int event_ring_read_before(uint64_t before, struct eg_event_record *out,
+                           int max, uint64_t *last_id, int *has_more)
+{
+    pthread_mutex_lock(&g_lock);
+
+    uint64_t oldest = oldest_id();
+    uint64_t id = g_last_id;
+    if (before != 0 && before <= g_last_id)
+        id = before - 1;
+
+    int count = 0;
+    for (; id >= oldest && count < max; id--)
+        out[count++] = g_ring[id % EG_EVENT_RING_SIZE];
+
+    *last_id = g_last_id;
+    *has_more = (id >= oldest);
     pthread_mutex_unlock(&g_lock);
     return count;
 }
@@ -116,6 +132,14 @@ void event_ring_drain(void)
         ;
 }
 
+
+// 링에 남아 있는 가장 오래된 id, 잠금을 보유한 상태에서 호출
+static uint64_t oldest_id(void)
+{
+    if (g_last_id > EG_EVENT_RING_SIZE)
+        return g_last_id - EG_EVENT_RING_SIZE + 1;
+    return 1;
+}
 
 // 잠금을 보유한 상태에서 호출, 집계 대상이 아닌 종류(ALLOW, PENDING)는 무시
 static void count_tag(const char *tag)
