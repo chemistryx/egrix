@@ -1,17 +1,15 @@
 #include "core/event_ring.h"
 #include "core/event_match.h"
+#include "core/notify.h"
 
-#include <fcntl.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <string.h>
-#include <unistd.h>
 
 static struct eg_event_record g_ring[EG_EVENT_RING_SIZE];
 static uint64_t g_last_id; // 마지막으로 기록한 id, 0이면 기록 없음
 static struct eg_event_counts g_counts; // 종류별 누적 수
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
-static int g_pipe[2] = { -1, -1 }; // [0] 읽기 (웹 스레드 poll), [1] 쓰기 (알림)
 
 static void fill_record(struct eg_event_record *r, enum eg_log_level level,
                         const char *tag, const struct eg_conn *c,
@@ -20,27 +18,7 @@ static void fill_record(struct eg_event_record *r, enum eg_log_level level,
                         const char *message);
 static uint64_t oldest_id(void);
 static void count_tag(const char *tag);
-static void set_nonblock_cloexec(int fd);
 
-
-int event_ring_init(void)
-{
-    if (pipe(g_pipe) < 0)
-        return -1;
-
-    set_nonblock_cloexec(g_pipe[0]);
-    set_nonblock_cloexec(g_pipe[1]);
-    return 0;
-}
-
-void event_ring_close(void)
-{
-    for (int i = 0; i < 2; i++) {
-        if (g_pipe[i] >= 0)
-            close(g_pipe[i]);
-        g_pipe[i] = -1;
-    }
-}
 
 void event_ring_push(enum eg_log_level level, const char *tag,
                      const struct eg_conn *c, const struct eg_proc_info *pi,
@@ -57,14 +35,7 @@ void event_ring_push(enum eg_log_level level, const char *tag,
     count_tag(tag);
 
     pthread_mutex_unlock(&g_lock);
-
-    // pipe에 1바이트 기록, poll 중인 웹 스레드가 읽기 가능 상태 감지
-    // 버퍼가 가득 찬 경우(EAGAIN)는 이미 알림이 대기 중이므로 무시
-    if (g_pipe[1] >= 0) {
-        char one = 1;
-        ssize_t n = write(g_pipe[1], &one, 1);
-        (void)n;
-    }
+    notify_send(EG_NOTIFY_EVENTS);
 }
 
 int event_ring_read_since(uint64_t since, struct eg_event_record *out,
@@ -129,20 +100,6 @@ void event_ring_counts(struct eg_event_counts *out)
     pthread_mutex_unlock(&g_lock);
 }
 
-int event_ring_notify_fd(void)
-{
-    return g_pipe[0];
-}
-
-void event_ring_drain(void)
-{
-    char buf[256];
-
-    // 논블로킹이므로 비면 EAGAIN으로 종료
-    while (read(g_pipe[0], buf, sizeof(buf)) > 0)
-        ;
-}
-
 
 // 링에 남아 있는 가장 오래된 id, 잠금을 보유한 상태에서 호출
 static uint64_t oldest_id(void)
@@ -188,11 +145,4 @@ static void fill_record(struct eg_event_record *r, enum eg_log_level level,
     }
     if (message != NULL)
         snprintf(r->message, sizeof(r->message), "%s", message);
-}
-
-// exec된 자식(nft)으로 상속 방지, 쓰기와 읽기 모두 대기 없이 반환
-static void set_nonblock_cloexec(int fd)
-{
-    fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
-    fcntl(fd, F_SETFD, FD_CLOEXEC);
 }

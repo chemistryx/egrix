@@ -1,6 +1,7 @@
 #include "web/web.h"
 #include "core/event_ring.h"
 #include "core/logger.h"
+#include "core/notify.h"
 #include "web/http.h"
 #include "web/router.h"
 #include "web/sse.h"
@@ -125,7 +126,7 @@ static int build_pollfds(struct pollfd *pfds, int *slots)
 {
     pfds[EG_POLL_LISTEN].fd = g_listen_fd;
     pfds[EG_POLL_LISTEN].events = POLLIN;
-    pfds[EG_POLL_NOTIFY].fd = event_ring_notify_fd();
+    pfds[EG_POLL_NOTIFY].fd = notify_fd();
     pfds[EG_POLL_NOTIFY].events = POLLIN;
 
     int n = EG_POLL_FIRST_CLIENT;
@@ -148,7 +149,7 @@ static void handle_ready(const struct pollfd *pfds, const int *slots, int n)
 
     // 알림을 비운 뒤 전송하므로 그 사이 기록된 이벤트는 다음 알림으로 전달
     if (pfds[EG_POLL_NOTIFY].revents & POLLIN) {
-        event_ring_drain();
+        notify_drain();
         broadcast_events();
     }
 

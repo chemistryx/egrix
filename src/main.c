@@ -16,9 +16,9 @@
 #include "core/crash.h"
 #include "core/daemon.h"
 #include "core/engine.h"
-#include "core/event_ring.h"
 #include "core/logger.h"
 #include "core/monitor.h"
+#include "core/notify.h"
 #include "core/pidfile.h"
 #include "detect/policy.h"
 #include "llm/llm.h"
@@ -146,7 +146,7 @@ static int setup(const char *config_path, int verbose)
     if (claim_instance() < 0)
         return -1;
 
-    if (event_ring_init() < 0) {
+    if (notify_init() < 0) {
         log_error("event notification pipe creation failed");
         return -1;
     }
@@ -301,7 +301,7 @@ static void shutdown_all(void)
 
     if (g_use_llm)
         llm_cleanup();
-    event_ring_close();
+    notify_close();
     log_info("shutdown complete");
     pidfile_unlock();
     log_close_file();
