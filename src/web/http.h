@@ -15,12 +15,15 @@
 #define EG_HTTP_METHOD_LEN 8
 #define EG_HTTP_PATH_LEN 256 // 경로와 쿼리 문자열을 합친 최대 길이
 #define EG_HTTP_ID_LEN 32
+#define EG_HTTP_BODY_MAX 1024 // 요청 본문 최대 크기 (로그인 폼)
 
 struct eg_http_request {
     char method[EG_HTTP_METHOD_LEN];
     char path[EG_HTTP_PATH_LEN]; // "?" 앞부분, 경로 분기 기준
     char query[EG_HTTP_PATH_LEN]; // "?" 뒷부분 (예: "since=120"), 없으면 ""
     char last_event_id[EG_HTTP_ID_LEN]; // SSE 재접속 시 Last-Event-ID 헤더
+    char body[EG_HTTP_BODY_MAX]; // Content-Length만큼의 본문 ('\0' 종료)
+    size_t body_len;
 };
 
 /**
@@ -31,13 +34,14 @@ struct eg_http_request {
 int http_listen(const char *addr, uint16_t port);
 
 /**
- * 지금까지 받은 요청 버퍼(buf, '\0' 종료) 해석
- * 헤더 끝(빈 줄)이 있으면 요청 줄(메서드, 경로, 쿼리, 버전)과
- * Last-Event-ID 헤더를 out에 저장
- * 반환값: 성공 0, 헤더 끝 미도착 EG_HTTP_INCOMPLETE,
- *   형식 오류 400, 경로 과다 414
+ * 지금까지 받은 요청 버퍼(buf, len바이트, '\0' 종료) 해석
+ * 헤더 끝(빈 줄)이 있으면 요청 줄(메서드, 경로, 쿼리, 버전),
+ * Last-Event-ID 헤더, Content-Length만큼의 본문을 out에 저장
+ * 반환값: 성공 0, 헤더 끝이나 본문 미도착 EG_HTTP_INCOMPLETE,
+ *   형식 오류 400, 본문 과다 413, 경로 과다 414
  */
-int http_parse_request(const char *buf, struct eg_http_request *out);
+int http_parse_request(const char *buf, size_t len,
+                       struct eg_http_request *out);
 
 /**
  * 상태 줄, 헤더, 본문을 순서대로 전송
@@ -71,8 +75,8 @@ int http_send_nowait(int fd, const char *buf, size_t len);
 int http_send_error(int fd, int status, const char *allow);
 
 /**
- * 쿼리 문자열("since=120&x=1")에서 key의 값을 out에 복사
- * URL 디코딩 미지원 (숫자, 영문 값 전용)
+ * 쿼리 문자열이나 폼 본문("since=120&x=1")에서 key의 값을 out에 복사
+ * URL 디코딩 적용 (%XX, '+'는 공백)
  * 반환값: 찾으면 0, 없으면 -1
  */
 int http_query_get(const char *query, const char *key, char *out,

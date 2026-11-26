@@ -13,8 +13,13 @@
 
 static int parse_request_line(const char *buf, struct eg_http_request *out);
 static int is_method_token(const char *s);
-static const char *header_end(const char *buf);
-static void read_last_event_id(const char *buf, char *out, size_t size);
+static const char *body_start(const char *buf);
+static int read_body(const char *buf, size_t len, struct eg_http_request *out);
+static void read_header(const char *buf, const char *name, char *out,
+                        size_t size);
+static void url_decode(const char *in, size_t len, char *out, size_t size);
+static int escaped_byte(const char *p, size_t remain);
+static int hex_value(char c);
 static int copy_header_value(const char *line, const char *name, char *out,
                              size_t size);
 static int send_all(int fd, const char *buf, size_t len);
@@ -46,18 +51,20 @@ int http_listen(const char *addr, uint16_t port)
     return fd;
 }
 
-int http_parse_request(const char *buf, struct eg_http_request *out)
+int http_parse_request(const char *buf, size_t len,
+                       struct eg_http_request *out)
 {
-    if (header_end(buf) == NULL)
+    if (body_start(buf) == NULL)
         return EG_HTTP_INCOMPLETE;
 
     int rc = parse_request_line(buf, out);
-    if (rc == 0)
-        read_last_event_id(buf, out->last_event_id,
-                           sizeof(out->last_event_id));
-    return rc;
-}
+    if (rc != 0)
+        return rc;
 
+    read_header(buf, "Last-Event-ID:", out->last_event_id,
+                sizeof(out->last_event_id));
+    return read_body(buf, len, out);
+}
 int http_send(int fd, int status, const char *content_type,
               const char *body, size_t body_len)
 {
@@ -124,7 +131,7 @@ int http_query_get(const char *query, const char *key, char *out,
         if (pair_len > key_len && strncmp(p, key, key_len) == 0 &&
             p[key_len] == '=') {
             size_t value_len = pair_len - key_len - 1;
-            snprintf(out, size, "%.*s", (int)value_len, p + key_len + 1);
+            url_decode(p + key_len + 1, value_len, out, size);
             return 0;
         }
         p += pair_len;
@@ -167,6 +174,8 @@ const char *http_status_text(int status)
         return "Method Not Allowed";
     case 408:
         return "Request Timeout";
+    case 413:
+        return "Payload Too Large";
     case 414:
         return "URI Too Long";
     case 431:
@@ -226,8 +235,39 @@ static int is_method_token(const char *s)
     return 1;
 }
 
-// 헤더 줄에서 Last-Event-ID 값 찾기, 없으면 빈 문자열
-static void read_last_event_id(const char *buf, char *out, size_t size)
+/**
+ * Content-Length만큼의 본문을 out에 복사, 헤더가 없으면 본문 없음
+ * 반환값: 성공 0, 본문 미도착 EG_HTTP_INCOMPLETE, 형식 오류 400, 과다 413
+ */
+static int read_body(const char *buf, size_t len, struct eg_http_request *out)
+{
+    out->body[0] = '\0';
+    out->body_len = 0;
+
+    char value[32];
+    read_header(buf, "Content-Length:", value, sizeof(value));
+    if (value[0] == '\0')
+        return 0;
+
+    uint64_t n;
+    if (http_parse_u64(value, &n) < 0)
+        return 400;
+    if (n > EG_HTTP_BODY_MAX - 1)
+        return 413;
+
+    size_t start = (size_t)(body_start(buf) - buf);
+    if (len - start < n)
+        return EG_HTTP_INCOMPLETE;
+
+    memcpy(out->body, buf + start, n);
+    out->body[n] = '\0';
+    out->body_len = n;
+    return 0;
+}
+
+// 헤더 줄에서 name(예: "Cookie:") 값 찾기, 없으면 빈 문자열
+static void read_header(const char *buf, const char *name, char *out,
+                        size_t size)
 {
     out[0] = '\0';
 
@@ -235,12 +275,11 @@ static void read_last_event_id(const char *buf, char *out, size_t size)
     const char *line = strchr(buf, '\n');
     while (line != NULL && line[1] != '\r' && line[1] != '\n') {
         line++;
-        if (copy_header_value(line, "Last-Event-ID:", out, size))
+        if (copy_header_value(line, name, out, size))
             return;
         line = strchr(line, '\n');
     }
 }
-
 // line이 name으로 시작하면(대소문자 무시) 값을 out에 복사 후 1
 static int copy_header_value(const char *line, const char *name, char *out,
                              size_t size)
@@ -256,15 +295,61 @@ static int copy_header_value(const char *line, const char *name, char *out,
     return 1;
 }
 
-// 헤더 끝(빈 줄) 위치, 없으면 NULL (nc 등 LF만 쓰는 클라이언트도 허용)
-static const char *header_end(const char *buf)
+// 헤더 끝 빈 줄 다음(본문 시작) 위치, 없으면 NULL (LF만 쓰는 nc 등도 허용)
+static const char *body_start(const char *buf)
 {
     const char *end = strstr(buf, "\r\n\r\n");
     if (end != NULL)
-        return end;
-    return strstr(buf, "\n\n");
+        return end + 4;
+
+    end = strstr(buf, "\n\n");
+    if (end != NULL)
+        return end + 2;
+    return NULL;
 }
 
+// URL 인코딩 해제 ("%41" -> 'A', '+' -> 공백), 잘못된 %는 그대로 복사
+static void url_decode(const char *in, size_t len, char *out, size_t size)
+{
+    size_t o = 0;
+    size_t i = 0;
+
+    while (i < len && o + 1 < size) {
+        int byte = escaped_byte(in + i, len - i);
+        if (byte >= 0) {
+            out[o++] = (char)byte;
+            i += 3;
+            continue;
+        }
+        out[o++] = (in[i] == '+') ? ' ' : in[i];
+        i++;
+    }
+    out[o] = '\0';
+}
+
+// p가 "%XX"(XX는 16진수 두 자리)로 시작하면 그 바이트 값, 아니면 -1
+static int escaped_byte(const char *p, size_t remain)
+{
+    if (remain < 3 || p[0] != '%')
+        return -1;
+
+    int hi = hex_value(p[1]);
+    int lo = hex_value(p[2]);
+    if (hi < 0 || lo < 0)
+        return -1;
+    return hi * 16 + lo;
+}
+// 16진수 문자 하나의 값, 16진수가 아니면 -1
+static int hex_value(char c)
+{
+    if (c >= '0' && c <= '9')
+        return c - '0';
+    if (c >= 'a' && c <= 'f')
+        return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F')
+        return c - 'A' + 10;
+    return -1;
+}
 // 일부만 전송되는 경우까지 반복, MSG_NOSIGNAL로 끊긴 연결의 SIGPIPE 방지
 static int send_all(int fd, const char *buf, size_t len)
 {

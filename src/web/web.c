@@ -209,11 +209,11 @@ static void read_client(struct client *c)
     c->buf[c->len] = '\0';
 
     struct eg_http_request req;
-    int rc = http_parse_request(c->buf, &req);
+    int rc = http_parse_request(c->buf, c->len, &req);
     if (rc == EG_HTTP_INCOMPLETE && c->len < sizeof(c->buf) - 1)
         return; // 나머지 조각 대기
     if (rc == EG_HTTP_INCOMPLETE)
-        rc = 431; // 버퍼가 가득 찼지만 헤더 끝 없음
+        rc = 431; // 버퍼가 가득 찼지만 요청 끝 없음
 
     set_blocking_for_send(c->fd);
     if (rc != 0) {
