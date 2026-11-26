@@ -1,5 +1,6 @@
 #include "core/conn_state.h"
 #include "core/logger.h"
+#include "core/notify.h"
 
 #include <pthread.h>
 #include <stdio.h>
@@ -58,6 +59,7 @@ void conn_state_commit(void)
     g_published = g_building;
     g_building = tmp;
     pthread_rwlock_unlock(&g_lock);
+    notify_send(EG_NOTIFY_CONNS);
 }
 
 void conn_state_rdlock(void)

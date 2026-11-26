@@ -44,7 +44,10 @@ void conn_state_add(const struct eg_conn_entry *e);
  */
 const struct eg_conn_entry *conn_state_prev(unsigned long inode);
 
-// 작성한 목록을 inode 순으로 정렬 후 공개 (쓰기 잠금 안에서 버퍼 교체)
+/**
+ * 작성한 목록을 inode 순으로 정렬 후 공개 (쓰기 잠금 안에서 버퍼 교체)
+ * 공개 후 core/notify로 웹 스레드에 갱신 알림
+ */
 void conn_state_commit(void);
 
 /**
