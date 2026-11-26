@@ -3,6 +3,7 @@
 
 #include <time.h>
 
+static void add_endpoint_fields(json_object *obj, const struct eg_conn *c);
 static void add_judgement_fields(json_object *obj,
                                  const struct eg_judgement *j);
 static void add_proc_fields(json_object *obj,
@@ -12,20 +13,13 @@ static json_object *iso_time(time_t t);
 
 json_object *view_conn(const struct eg_conn_entry *e)
 {
-    char local[INET6_ADDRSTRLEN + 8];
-    char remote[INET6_ADDRSTRLEN + 8];
-    const struct eg_conn *c = &e->conn;
-    eg_fmt_endpoint(c->family, &c->laddr, c->lport, local, sizeof(local));
-    eg_fmt_endpoint(c->family, &c->raddr, c->rport, remote, sizeof(remote));
-
     json_object *obj = json_object_new_object();
     json_object_object_add(obj, "pid", json_object_new_int(e->pid));
     json_object_object_add(obj, "process", json_object_new_string(e->comm));
     json_object_object_add(obj, "user", json_object_new_string(e->user));
     json_object_object_add(obj, "exe", json_object_new_string(e->exe));
     add_proc_fields(obj, &e->proc);
-    json_object_object_add(obj, "local", json_object_new_string(local));
-    json_object_object_add(obj, "remote", json_object_new_string(remote));
+    add_endpoint_fields(obj, &e->conn);
     add_judgement_fields(obj, &e->judgement);
     json_object_object_add(obj, "first_seen", iso_time(e->first_seen));
     return obj;
@@ -44,7 +38,7 @@ json_object *view_event(const struct eg_event_record *r)
     json_object_object_add(obj, "user", json_object_new_string(r->user));
     json_object_object_add(obj, "exe", json_object_new_string(r->exe));
     add_proc_fields(obj, &r->proc);
-    json_object_object_add(obj, "remote", json_object_new_string(r->remote));
+    add_endpoint_fields(obj, &r->conn);
     json_object_object_add(obj, "message", json_object_new_string(r->message));
 
     if (r->has_judgement)
@@ -52,6 +46,17 @@ json_object *view_event(const struct eg_event_record *r)
     return obj;
 }
 
+
+// "local", "remote" 필드 추가 ("1.2.3.4:80" 형식)
+static void add_endpoint_fields(json_object *obj, const struct eg_conn *c)
+{
+    char local[INET6_ADDRSTRLEN + 8];
+    char remote[INET6_ADDRSTRLEN + 8];
+    eg_fmt_endpoint(c->family, &c->laddr, c->lport, local, sizeof(local));
+    eg_fmt_endpoint(c->family, &c->raddr, c->rport, remote, sizeof(remote));
+    json_object_object_add(obj, "local", json_object_new_string(local));
+    json_object_object_add(obj, "remote", json_object_new_string(remote));
+}
 
 static void add_judgement_fields(json_object *obj,
                                  const struct eg_judgement *j)

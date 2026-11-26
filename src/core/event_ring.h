@@ -20,7 +20,6 @@
 #define EG_EVENT_RING_SIZE 5000
 #define EG_EVENT_TAG_LEN 8
 #define EG_EVENT_EXE_LEN 256
-#define EG_EVENT_ADDR_LEN (INET6_ADDRSTRLEN + 8)
 
 struct eg_event_record {
     uint64_t id;
@@ -32,7 +31,7 @@ struct eg_event_record {
     char user[EG_USER_LEN];
     char exe[EG_EVENT_EXE_LEN];
     struct eg_proc_brief proc; // cmdline, 부모 체인, cwd
-    char remote[EG_EVENT_ADDR_LEN];
+    struct eg_conn conn; // 주소와 포트
     int has_judgement; // 판정 이벤트면 1, 그 외(PENDING, ACTION 등)는 message만
     struct eg_judgement judgement;
     char message[EG_REASON_LEN];

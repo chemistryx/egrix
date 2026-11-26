@@ -169,8 +169,7 @@ static void fill_record(struct eg_event_record *r, enum eg_log_level level,
     snprintf(r->user, sizeof(r->user), "%s", pi->user);
     snprintf(r->exe, sizeof(r->exe), "%.*s", EG_EVENT_EXE_LEN - 1, pi->exe);
     proc_brief_fill(pi, &r->proc);
-    eg_fmt_endpoint(c->family, &c->raddr, c->rport, r->remote,
-                    sizeof(r->remote));
+    r->conn = *c;
 
     if (judgement != NULL) {
         r->has_judgement = 1;
