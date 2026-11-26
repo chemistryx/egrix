@@ -64,6 +64,16 @@ int event_ring_read_since(uint64_t since, struct eg_event_record *out,
 // 마지막으로 기록한 이벤트 id, 기록이 없으면 0
 uint64_t event_ring_last_id(void);
 
+// 시작 이후 누적 이벤트 수 (링에서 밀려난 이벤트 포함)
+struct eg_event_counts {
+    uint64_t block;
+    uint64_t review;
+    uint64_t action;
+    uint64_t error;
+};
+
+void event_ring_counts(struct eg_event_counts *out);
+
 // 새 이벤트 알림용 fd (pipe 읽기 쪽), 읽기 가능해지면 새 이벤트 있음
 int event_ring_notify_fd(void);
 

@@ -8,6 +8,7 @@
 
 static struct eg_event_record g_ring[EG_EVENT_RING_SIZE];
 static uint64_t g_last_id; // 마지막으로 기록한 id, 0이면 기록 없음
+static struct eg_event_counts g_counts; // 종류별 누적 수
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static int g_pipe[2] = { -1, -1 }; // [0] 읽기 (웹 스레드 poll), [1] 쓰기 (알림)
 
@@ -16,6 +17,7 @@ static void fill_record(struct eg_event_record *r, enum eg_log_level level,
                         const struct eg_proc_info *pi,
                         const struct eg_judgement *judgement,
                         const char *message);
+static void count_tag(const char *tag);
 static void set_nonblock_cloexec(int fd);
 
 
@@ -50,6 +52,7 @@ void event_ring_push(enum eg_log_level level, const char *tag,
     struct eg_event_record *r = &g_ring[g_last_id % EG_EVENT_RING_SIZE];
     fill_record(r, level, tag, c, pi, judgement, message);
     r->id = g_last_id;
+    count_tag(tag);
 
     pthread_mutex_unlock(&g_lock);
 
@@ -92,6 +95,13 @@ uint64_t event_ring_last_id(void)
     return id;
 }
 
+void event_ring_counts(struct eg_event_counts *out)
+{
+    pthread_mutex_lock(&g_lock);
+    *out = g_counts;
+    pthread_mutex_unlock(&g_lock);
+}
+
 int event_ring_notify_fd(void)
 {
     return g_pipe[0];
@@ -106,6 +116,19 @@ void event_ring_drain(void)
         ;
 }
 
+
+// 잠금을 보유한 상태에서 호출, 집계 대상이 아닌 종류(ALLOW, PENDING)는 무시
+static void count_tag(const char *tag)
+{
+    if (strcmp(tag, "BLOCK") == 0)
+        g_counts.block++;
+    else if (strcmp(tag, "REVIEW") == 0)
+        g_counts.review++;
+    else if (strcmp(tag, "ACTION") == 0)
+        g_counts.action++;
+    else if (strcmp(tag, "ERROR") == 0)
+        g_counts.error++;
+}
 
 static void fill_record(struct eg_event_record *r, enum eg_log_level level,
                         const char *tag, const struct eg_conn *c,
