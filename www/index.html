@@ -13,6 +13,10 @@
     --muted: #6b7280;
     --ok: #2f9e44;
     --down: #c92a2a;
+    --block: #d6336c;
+    --review: #b7791f;
+    --allow: #2f9e44;
+    --pending: #1c7ed6;
   }
 
   * {
@@ -83,6 +87,60 @@
   .empty {
     color: var(--muted);
   }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  th {
+    padding: 6px 8px;
+    color: var(--muted);
+    font-weight: 500;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+
+  td {
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  tr:last-child td {
+    border-bottom: none;
+  }
+
+  .mono {
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+  }
+
+  .badge {
+    display: inline-block;
+    min-width: 64px;
+    padding: 1px 8px;
+    border-radius: 10px;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .v-block {
+    background: var(--block);
+  }
+
+  .v-review {
+    background: var(--review);
+  }
+
+  .v-allow {
+    background: var(--allow);
+  }
+
+  .v-pending {
+    background: var(--pending);
+  }
 </style>
 </head>
 <body>
@@ -97,8 +155,22 @@
 
 <main>
   <section>
-    <h2>Connections</h2>
-    <p class="empty">Loading...</p>
+    <h2 id="conn-title">Connections</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Verdict</th>
+          <th>Process</th>
+          <th>User</th>
+          <th>Remote</th>
+          <th>Judged by</th>
+          <th>Category</th>
+          <th>Since</th>
+        </tr>
+      </thead>
+      <tbody id="conn-rows"></tbody>
+    </table>
+    <p id="conn-empty" class="empty">Loading...</p>
   </section>
 
   <section>
@@ -109,6 +181,10 @@
 
 <script>
   const STATUS_INTERVAL_MS = 5000;
+  const CONN_INTERVAL_MS = 2000;
+
+  // 위험한 판정이 위로 오도록 정렬 순서
+  const VERDICT_ORDER = { BLOCK: 0, REVIEW: 1, PENDING: 2, ALLOW: 3 };
 
   // 초 -> "2d 3h", "3h 12m", "12m 5s" 형식
   function formatUptime(sec) {
@@ -145,8 +221,89 @@
     }
   }
 
+  /**
+   * 텍스트 칸 생성
+   * 프로세스 이름 등은 감시 대상이 정한 값이므로 textContent로만 넣음
+   * (XSS 방지)
+   */
+  function cell(text, title) {
+    const td = document.createElement("td");
+    td.textContent = text;
+    if (title)
+      td.title = title;
+    return td;
+  }
+
+  function verdictCell(verdict) {
+    const badge = document.createElement("span");
+    badge.className = `badge v-${verdict.toLowerCase()}`;
+    badge.textContent = verdict;
+
+    const td = document.createElement("td");
+    td.appendChild(badge);
+    return td;
+  }
+
+  // "LLM 0.92", "LLM(cached) 0.92", "rule", 판정 대기 중이면 "-"
+  function judgedBy(conn) {
+    if (conn.verdict === "PENDING")
+      return "-";
+    if (conn.source.startsWith("LLM"))
+      return `${conn.source} ${conn.confidence.toFixed(2)}`;
+    return conn.source;
+  }
+
+  // 판정 위험도 순, 같은 판정 안에서는 최근 연결이 위
+  function sortConnections(list) {
+    return list.slice().sort((a, b) => {
+      const byVerdict = VERDICT_ORDER[a.verdict] - VERDICT_ORDER[b.verdict];
+      if (byVerdict !== 0)
+        return byVerdict;
+      return b.first_seen.localeCompare(a.first_seen);
+    });
+  }
+
+  function renderConnections(list) {
+    const rows = document.getElementById("conn-rows");
+    rows.replaceChildren();
+
+    for (const conn of sortConnections(list)) {
+      const tr = document.createElement("tr");
+      tr.append(
+        verdictCell(conn.verdict),
+        cell(`${conn.process} (${conn.pid})`, conn.exe),
+        cell(conn.user),
+        cell(conn.remote),
+        cell(judgedBy(conn)),
+        cell(conn.category || "-"),
+        cell(conn.first_seen.slice(11)) // "2026-11-26T12:34:56" -> 시각만
+      );
+      tr.cells[3].classList.add("mono");
+      rows.appendChild(tr);
+    }
+
+    document.getElementById("conn-title").textContent =
+      `Connections (${list.length})`;
+    document.getElementById("conn-empty").textContent =
+      list.length === 0 ? "No outbound connections." : "";
+  }
+
+  // 실패 시 이전 표 유지 (데몬 상태는 상단 표시가 담당)
+  async function refreshConnections() {
+    try {
+      const res = await fetch("/api/connections");
+      const body = await res.json();
+      if (body.status)
+        renderConnections(body.data);
+    } catch (err) {
+      // 다음 주기에 재시도
+    }
+  }
+
   refreshStatus();
   setInterval(refreshStatus, STATUS_INTERVAL_MS);
+  refreshConnections();
+  setInterval(refreshConnections, CONN_INTERVAL_MS);
 </script>
 </body>
 </html>
