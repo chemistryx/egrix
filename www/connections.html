@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>egrix - Connections</title>
+<link rel="stylesheet" href="/assets/css/style.css">
+</head>
+<body>
+<egrix-header active="connections"></egrix-header>
+
+<main>
+  <div class="toolbar">
+    <div id="verdict-chips" class="chips" role="group"
+         aria-label="Filter by verdict">
+      <button type="button" data-verdict="">All <span></span></button>
+      <button type="button" data-verdict="BLOCK">Block <span></span></button>
+      <button type="button" data-verdict="REVIEW">Review <span></span></button>
+      <button type="button" data-verdict="PENDING">
+        Pending <span></span>
+      </button>
+      <button type="button" data-verdict="ALLOW">Allow <span></span></button>
+    </div>
+
+    <label class="filter-input search">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" stroke-width="2" stroke-linecap="round"
+           aria-hidden="true"><circle cx="11" cy="11" r="7"></circle>
+        <path d="M20 20l-4-4"></path></svg>
+      <input id="search" autocomplete="off" spellcheck="false"
+             aria-label="Search connections"
+             placeholder="Search process, user, destination">
+    </label>
+  </div>
+
+  <section class="table-card">
+    <table>
+      <thead>
+        <tr>
+          <th>Verdict</th>
+          <th>Process</th>
+          <th>PID</th>
+          <th>User</th>
+          <th>Destination</th>
+          <th>Category</th>
+          <th>Judged by</th>
+          <th>Confidence</th>
+          <th class="right">Open for</th>
+        </tr>
+      </thead>
+      <tbody id="conn-rows"></tbody>
+    </table>
+    <p id="list-end" class="list-end">Loading...</p>
+  </section>
+</main>
+<egrix-footer></egrix-footer>
+
+<script type="module" src="/assets/js/layout.js"></script>
+<script type="module" src="/assets/js/connections.js"></script>
+</body>
+</html>

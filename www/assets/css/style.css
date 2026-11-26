@@ -224,6 +224,19 @@ body.disconnected main {
   font-weight: 600;
 }
 
+/* 칩 옆의 개수 */
+.chips button span {
+  margin-left: 2px;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* Connections 페이지 검색창 */
+.filter-input.search {
+  width: 320px;
+  margin-left: auto;
+}
+
 .filter-form {
   position: relative;
   display: flex;

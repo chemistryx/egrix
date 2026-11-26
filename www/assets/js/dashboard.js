@@ -1,38 +1,20 @@
 import {
-  badgeCell, cell, connectStream, detailRow, getJson, makeExpandable,
-  markRow, scheduleRetry, setText, setUptime,
+  connectStream, getJson, scheduleRetry, setText, setUptime,
 } from "./common.js";
 import {
   MinuteStats, drawActivity, drawSparkline, setupActivityTooltip,
 } from "./charts.js";
+import { ConnTable, sortConnections } from "./conntable.js";
 
 const MAX_CONNS = 10; // 메인에 보여 주는 연결 수
 const MAX_ATTENTION = 20; // Needs attention 목록 길이
 const ATTENTION_FILTER = "tag == BLOCK || tag == REVIEW";
 const AGE_REFRESH_MS = 30000; // Open for, 분 경계 다시 그리는 간격
 
-// 위험한 판정이 위로 오도록 정렬 순서
-const VERDICT_ORDER = { BLOCK: 0, REVIEW: 1, PENDING: 2, ALLOW: 3 };
-
-// 신뢰도 막대 색 (판정 색)
-const CONF_COLOR = { BLOCK: "#d6336c", REVIEW: "#e0a030", ALLOW: "#2f9e44" };
-
 const stats = new MinuteStats();
 const conns = new Map(); // id -> 연결 항목, 스트림의 connections 메시지로 갱신
-const openConns = new Set(); // 상세를 펼친 연결 (다시 그려도 유지)
-let seenConns = null; // 직전에 그린 연결 (새 연결 강조용), 처음에는 null
+const table = new ConnTable(document.getElementById("conn-rows"), false);
 let renderPending = false;
-
-// "12s", "5m", "3h 12m", "2d 3h"
-function formatAge(sec) {
-  if (sec < 60)
-    return `${sec}s`;
-  if (sec < 3600)
-    return `${Math.floor(sec / 60)}m`;
-  if (sec < 86400)
-    return `${Math.floor(sec / 3600)}h ${Math.floor(sec % 3600 / 60)}m`;
-  return `${Math.floor(sec / 86400)}d ${Math.floor(sec % 86400 / 3600)}h`;
-}
 
 // 수치 카드, 추이 그래프, Activity 차트
 function renderStats() {
@@ -54,92 +36,12 @@ function renderStats() {
                document.getElementById("activity-axis"), stats.minutes);
 }
 
-function connDetail(conn) {
-  return detailRow([
-    ["exe", conn.exe],
-    ["cmdline", conn.cmdline],
-    ["parent", conn.parent],
-    ["cwd", conn.cwd],
-    ["local", conn.local],
-    ["signals", conn.signals],
-    ["reason", conn.reason],
-  ], 8);
-}
-
-// 판정 위험도 순, 같은 판정 안에서는 최근 연결이 위
-function sortConnections(list) {
-  return list.slice().sort((a, b) => {
-    const byVerdict = VERDICT_ORDER[a.verdict] - VERDICT_ORDER[b.verdict];
-    if (byVerdict !== 0)
-      return byVerdict;
-    return b.first_seen.localeCompare(a.first_seen);
-  });
-}
-
-// LLM 판정이면 막대와 숫자, 규칙 판정이나 판정 대기면 "-"
-function confidenceCell(conn) {
-  const td = document.createElement("td");
-  if (conn.verdict === "PENDING" || !conn.source.startsWith("LLM")) {
-    td.className = "muted";
-    td.textContent = "-";
-    return td;
-  }
-
-  const fill = document.createElement("span");
-  fill.style.width = `${Math.round(conn.confidence * 100)}%`;
-  fill.style.background = CONF_COLOR[conn.verdict];
-  const bar = document.createElement("span");
-  bar.className = "conf-bar";
-  bar.appendChild(fill);
-
-  const box = document.createElement("div");
-  box.className = "conf";
-  box.append(bar, conn.confidence.toFixed(2));
-  td.appendChild(box);
-  return td;
-}
-
-function connRow(conn, now) {
-  const opened = Date.parse(conn.first_seen);
-  const age = Math.max(0, Math.floor((now - opened) / 1000));
-  const tr = document.createElement("tr");
-  tr.append(
-    badgeCell(conn.verdict),
-    cell(conn.process, conn.exe),
-    cell(conn.pid),
-    cell(conn.remote),
-    cell(conn.category || "-"),
-    cell(conn.verdict === "PENDING" ? "-" : conn.source),
-    confidenceCell(conn),
-    cell(formatAge(age))
-  );
-  tr.cells[1].className = "proc";
-  tr.cells[2].className = "mono muted";
-  tr.cells[3].className = "mono";
-  tr.cells[7].className = "muted right";
-  return tr;
-}
-
 // 위험도 순으로 MAX_CONNS개만 표시, 카드와 통계에는 전체 개수
 function renderConnections() {
   const list = [...conns.values()];
   const pending = list.filter((c) => c.verdict === "PENDING").length;
-  const rows = document.getElementById("conn-rows");
-  const now = Date.now();
-  const seen = new Set();
-  rows.replaceChildren();
+  table.render(sortConnections(list).slice(0, MAX_CONNS), list);
 
-  for (const conn of sortConnections(list).slice(0, MAX_CONNS)) {
-    const tr = connRow(conn, now);
-    rows.appendChild(tr);
-    seen.add(conn.id);
-    markRow(tr, conn.verdict, seenConns !== null && !seenConns.has(conn.id));
-    makeExpandable(tr, conn.id, openConns, () => connDetail(conn));
-    if (openConns.has(conn.id))
-      tr.after(connDetail(conn));
-  }
-
-  seenConns = seen;
   setText("conn-count", list.length);
   setText("count-conn", list.length);
   setText("count-pending", pending);

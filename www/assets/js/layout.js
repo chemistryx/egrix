@@ -6,6 +6,7 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 
 const TABS = [
   ["dashboard", "Dashboard", "/"],
+  ["connections", "Connections", "/connections.html"],
   ["events", "Events", "/events.html"],
 ];
 
