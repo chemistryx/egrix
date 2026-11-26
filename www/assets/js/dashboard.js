@@ -61,7 +61,7 @@ function renderConnections(list) {
       cell(conn.remote),
       cell(judgedBy(conn)),
       cell(conn.category || "-"),
-      cell(conn.first_seen.slice(11)) // "2026-11-26T12:34:56" -> 시각만
+      cell(conn.first_seen.slice(11, 19)) // "...T12:34:56+09:00" -> 시각만
     );
     tr.cells[3].classList.add("mono");
     rows.appendChild(tr);

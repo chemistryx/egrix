@@ -1,6 +1,7 @@
 #include "web/view.h"
 #include "core/logger.h"
 
+#include <string.h>
 #include <time.h>
 
 static void add_endpoint_fields(json_object *obj, const struct eg_conn *c);
@@ -83,12 +84,18 @@ static void add_proc_fields(json_object *obj,
     json_object_object_add(obj, "cwd", json_object_new_string(proc->cwd));
 }
 
-// ISO 8601 로컬 시각 문자열 "2026-11-24T21:30:00"
+// ISO 8601 로컬 시각과 UTC 오프셋 "2026-11-24T21:30:00+09:00"
 static json_object *iso_time(time_t t)
 {
     struct tm tm;
     char buf[32];
     localtime_r(&t, &tm);
-    strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%S", &tm);
+    size_t n = strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%S%z", &tm);
+
+    // %z는 "+0900" 형식이므로 끝 두 자리 앞에 ':' 삽입
+    if (n >= 2 && n + 1 < sizeof(buf)) {
+        memmove(buf + n - 1, buf + n - 2, 3);
+        buf[n - 2] = ':';
+    }
     return json_object_new_string(buf);
 }

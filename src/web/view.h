@@ -2,6 +2,7 @@
  * API 응답용 JSON 변환 (연결 상태, 이벤트 기록)
  * /api/connections, /api/events, SSE 스트림이 같은 형식 사용
  * 반환한 json_object는 호출자가 json_object_put 또는 다른 객체에 추가
+ * 시각은 UTC 오프셋을 포함한 ISO 8601 ("2026-11-24T21:30:00+09:00")
  */
 #ifndef EGRIX_VIEW_H
 #define EGRIX_VIEW_H

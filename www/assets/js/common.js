@@ -199,8 +199,8 @@ function eventSummary(ev) {
  * 시각은 "12:34:56", withDate면 "11-26 12:34:56"
  */
 export function eventRow(ev, fresh, opened, withDate) {
-  // ev.time 형식: "2026-11-26T12:34:56"
-  let time = ev.time.slice(11);
+  // ev.time 형식: "2026-11-26T12:34:56+09:00"
+  let time = ev.time.slice(11, 19);
   if (withDate)
     time = `${ev.time.slice(5, 10)} ${time}`;
 
