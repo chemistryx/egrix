@@ -15,6 +15,8 @@
 
 #define EG_SESSION_COOKIE "egrix_session"
 #define EG_LOGIN_PAGE "/login.html"
+#define EG_EVENT_PAGE_DEFAULT 50
+#define EG_EVENT_PAGE_MAX 200
 
 /**
  * 처리 함수는 보낸 응답의 상태 코드 반환 (로그용), 쿼리는 req->query
@@ -32,7 +34,7 @@ struct route {
 
 static time_t g_started;
 static char g_web_root[PATH_MAX]; // 대시보드 화면 파일 디렉터리
-static struct eg_event_record g_events[EG_EVENT_RING_SIZE]; // 웹 스레드 전용
+static struct eg_event_record g_page[EG_EVENT_PAGE_MAX]; // 웹 스레드 전용
 
 static const struct route *find_route(const char *path);
 static int is_api_path(const char *path);
@@ -275,29 +277,38 @@ static int handle_connections(int fd, const struct eg_http_request *req,
 }
 
 /**
- * GET /api/events?since=N, 지나간 판정과 대응 기록 조회
- * 대시보드 첫 로딩 시 타임라인을 채우고, 이후 실시간 수신은
- * /api/events/stream?since=last_id로 이어 받음
- * data: {"last_id": M, "events": [...]}, since가 없으면 남아 있는 전체
+ * GET /api/events?before=N&limit=M, 지나간 판정과 대응 기록을 최신 순으로 조회
+ * before가 없으면 가장 최근부터, 더 오래된 기록은 받은 마지막 id를 before로 넘김
+ * limit 기본 50, 최대 200 (넘으면 200으로 줄임)
+ * data: {"last_id": 최신 id, "has_more": 더 오래된 기록 여부, "events": [...]}
+ * 실시간 수신은 /api/events/stream?since=last_id로 이어 받음
  */
 static int handle_events(int fd, const struct eg_http_request *req,
                          struct eg_route_result *res)
 {
     (void)res;
-    uint64_t since = 0;
-    if (http_query_u64(req->query, "since", &since) < 0)
+    uint64_t before = 0;
+    uint64_t limit = EG_EVENT_PAGE_DEFAULT;
+    if (http_query_u64(req->query, "before", &before) < 0 ||
+        http_query_u64(req->query, "limit", &limit) < 0 || limit == 0)
         return send_api_error(fd, 400, NULL);
+    if (limit > EG_EVENT_PAGE_MAX)
+        limit = EG_EVENT_PAGE_MAX;
 
-    int n = event_ring_read_since(since, g_events, EG_EVENT_RING_SIZE);
-    uint64_t last_id = (n > 0) ? g_events[n - 1].id : since;
+    uint64_t last_id;
+    int has_more;
+    int n = event_ring_read_before(before, g_page, (int)limit, &last_id,
+                                   &has_more);
 
     json_object *list = json_object_new_array();
     for (int i = 0; i < n; i++)
-        json_object_array_add(list, view_event(&g_events[i]));
+        json_object_array_add(list, view_event(&g_page[i]));
 
     json_object *data = json_object_new_object();
     json_object_object_add(data, "last_id", json_object_new_int64(
                                                 (int64_t)last_id));
+    json_object_object_add(data, "has_more",
+                           json_object_new_boolean(has_more));
     json_object_object_add(data, "events", list);
     return send_api_ok(fd, data);
 }

@@ -663,15 +663,17 @@
 
   // 남아 있는 기록으로 타임라인을 채우고 마지막 id 반환
   async function loadEvents() {
-    const body = await getJson("/api/events");
+    const body = await getJson(`/api/events?limit=${MAX_EVENTS}`);
     if (!body.status)
       throw new Error(body.error);
 
+    const events = body.data.events;
     document.getElementById("event-rows").replaceChildren();
     document.getElementById("event-empty").textContent =
-      body.data.events.length === 0 ? "No events yet." : "";
-    for (const ev of body.data.events)
-      addEvent(ev, false); // 오래된 순으로 와서 차례로 맨 위에 쌓음
+      events.length === 0 ? "No events yet." : "";
+    // 최신 순으로 오므로 오래된 것부터 맨 위에 쌓음
+    for (let i = events.length - 1; i >= 0; i--)
+      addEvent(events[i], false);
     return body.data.last_id;
   }
 

@@ -3,7 +3,7 @@
  *   GET /, 그 외 /api/ 밖의 경로: web_root의 대시보드 화면 파일 (web/static)
  *   GET /api/status: 데몬 가동 시간과 시작 이후 누적 판정 수
  *   GET /api/connections: 지금 열려 있는 아웃바운드 연결과 판정 (연결 표)
- *   GET /api/events?since=N: 지나간 판정, 대응 기록 (타임라인 첫 로딩)
+ *   GET /api/events?before=N&limit=M: 지나간 판정, 대응 기록 (최신 순 페이지 조회)
  *   GET /api/events/stream: 새 판정, 대응 실시간 수신 (타임라인 갱신, SSE)
  *   GET /api/session: 현재 로그인 상태
  *   POST /api/login, /api/logout: 대시보드 로그인, 로그아웃 (web/auth)
