@@ -344,6 +344,16 @@ section.table-card {
   text-align: center;
 }
 
+/* 행이 하나도 없으면 머리줄을 숨기고 안내 문구를 여유 있게 */
+.table-card table:has(tbody:empty) thead {
+  display: none;
+}
+
+.table-card table:has(tbody:empty) + .list-end,
+.attention-list:empty + .list-end {
+  padding: 40px 12px;
+}
+
 main {
   display: grid;
   gap: 16px;
@@ -527,6 +537,19 @@ main {
 .chart-tip b {
   margin-left: auto;
   color: var(--text);
+}
+
+/* 60분 동안 이벤트가 없을 때 차트 가운데 문구 */
+.chart-empty {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 28px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+  transform: translateY(-50%);
 }
 
 /* 툴팁이 가리키는 분의 칸 */

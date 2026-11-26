@@ -110,7 +110,7 @@ export function drawSparkline(svg, values, stroke, fill) {
 export function drawActivity(bars, grid, axis, minutes) {
   const totals = minutes.map((m) => m.allow + m.review + m.block);
   const max = niceCeil(Math.max(1, ...totals));
-  drawGrid(grid, max);
+  drawGrid(grid, max, totals.every((n) => n === 0));
 
   const columns = minutes.map((m, i) => {
     const column = document.createElement("div");
@@ -205,17 +205,32 @@ function niceCeil(n) {
   }
 }
 
-// 최댓값과 절반 위치의 가로 기준선, 왼쪽에 눈금 숫자
-function drawGrid(grid, max) {
-  const lines = [max, max / 2].map((value) => {
+/**
+ * 최댓값과 절반 위치의 가로 기준선, 왼쪽에 눈금 숫자
+ * 절반 값이 정수가 아니면(최댓값 1, 5 등) 절반 선은 생략
+ * 60분 동안 이벤트가 없으면 가운데에 안내 문구
+ */
+function drawGrid(grid, max, empty) {
+  const values = [max];
+  if (Number.isInteger(max / 2))
+    values.push(max / 2);
+
+  const lines = values.map((value) => {
     const line = document.createElement("div");
     line.className = "grid-line";
     line.style.bottom = `${(value / max) * 100}%`;
     const label = document.createElement("span");
-    label.textContent = Number.isInteger(value) ? value : value.toFixed(1);
+    label.textContent = value;
     line.appendChild(label);
     return line;
   });
+
+  if (empty) {
+    const note = document.createElement("p");
+    note.className = "chart-empty";
+    note.textContent = "No events in the last 60m";
+    lines.push(note);
+  }
   grid.replaceChildren(...lines);
 }
 
