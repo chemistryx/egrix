@@ -13,7 +13,7 @@
 #define EG_HTTP_MAX_REQUEST 8192 // 요청 줄 + 헤더 최대 크기
 #define EG_HTTP_INCOMPLETE 1 // http_parse_request: 헤더 끝 미도착
 #define EG_HTTP_METHOD_LEN 8
-#define EG_HTTP_PATH_LEN 256 // 경로와 쿼리 문자열을 합친 최대 길이
+#define EG_HTTP_PATH_LEN 1024 // 경로와 쿼리 문자열을 합친 최대 길이
 #define EG_HTTP_ID_LEN 32
 #define EG_HTTP_BODY_MAX 1024 // 요청 본문 최대 크기 (로그인 폼)
 #define EG_HTTP_COOKIE_LEN 512

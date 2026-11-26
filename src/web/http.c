@@ -227,7 +227,7 @@ static int parse_request_line(const char *buf, struct eg_http_request *out)
     char method[EG_HTTP_METHOD_LEN];
     char path[EG_HTTP_PATH_LEN + 1];
     char version[16];
-    if (sscanf(buf, "%7s %256s %15s", method, path, version) != 3)
+    if (sscanf(buf, "%7s %1024s %15s", method, path, version) != 3)
         return 400;
 
     if (strlen(path) >= EG_HTTP_PATH_LEN)
