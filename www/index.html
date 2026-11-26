@@ -74,6 +74,42 @@
     padding: 24px;
   }
 
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+  }
+
+  .card {
+    padding: 14px 16px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  .card .label {
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .card .value {
+    font-size: 26px;
+    font-weight: 600;
+  }
+
+  .card .hint {
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  #count-block {
+    color: var(--block);
+  }
+
+  #count-review {
+    color: var(--review);
+  }
+
   section {
     padding: 16px;
     background: var(--panel);
@@ -219,6 +255,29 @@
 </header>
 
 <main>
+  <div class="cards">
+    <div class="card">
+      <div class="label">Connections</div>
+      <div id="count-conn" class="value">-</div>
+      <div class="hint">open now</div>
+    </div>
+    <div class="card">
+      <div class="label">Pending</div>
+      <div id="count-pending" class="value">-</div>
+      <div class="hint">waiting for LLM</div>
+    </div>
+    <div class="card">
+      <div class="label">Blocked</div>
+      <div id="count-block" class="value">-</div>
+      <div class="hint">since start</div>
+    </div>
+    <div class="card">
+      <div class="label">Review</div>
+      <div id="count-review" class="value">-</div>
+      <div class="hint">since start</div>
+    </div>
+  </div>
+
   <section>
     <h2 id="conn-title">Connections</h2>
     <table>
@@ -305,6 +364,10 @@
     return `${m}m ${s}s`;
   }
 
+  function setText(id, value) {
+    document.getElementById(id).textContent = value;
+  }
+
   // 데몬 응답 여부에 따라 상단 상태 표시 갱신
   function setStatus(running, uptimeSec) {
     const status = document.getElementById("status");
@@ -321,6 +384,8 @@
       const res = await fetch("/api/status");
       const body = await res.json();
       setStatus(body.status, body.data.uptime_sec);
+      setText("count-block", body.data.counts.block);
+      setText("count-review", body.data.counts.review);
     } catch (err) {
       setStatus(false, 0);
     }
@@ -466,6 +531,9 @@
     }
 
     seenConns = seen;
+    setText("count-conn", list.length);
+    setText("count-pending",
+            list.filter((conn) => conn.verdict === "PENDING").length);
     document.getElementById("conn-title").textContent =
       `Connections (${list.length})`;
     document.getElementById("conn-empty").textContent =
@@ -544,7 +612,12 @@
     try {
       const lastId = await loadEvents();
       const stream = new EventSource(`/api/events/stream?since=${lastId}`);
-      stream.onmessage = (msg) => addEvent(JSON.parse(msg.data), true);
+      stream.onmessage = (msg) => {
+        const ev = JSON.parse(msg.data);
+        addEvent(ev, true);
+        if (ev.tag === "BLOCK" || ev.tag === "REVIEW")
+          refreshStatus(); // 요약 수치의 누적 수 즉시 갱신
+      };
     } catch (err) {
       setTimeout(startEvents, EVENT_RETRY_MS);
     }
