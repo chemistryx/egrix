@@ -197,15 +197,6 @@ function eventDetail(ev) {
   ], 7);
 }
 
-// "LLM 0.92", "LLM(cached) 0.92", "rule", 판정 대기 중이면 "-"
-export function judgedBy(conn) {
-  if (conn.verdict === "PENDING")
-    return "-";
-  if (conn.source.startsWith("LLM"))
-    return `${conn.source} ${conn.confidence.toFixed(2)}`;
-  return conn.source;
-}
-
 /**
  * 이벤트 한 줄 생성, fresh는 실시간으로 도착한 이벤트 (강조 표시)
  * 시각은 "12:34:56", withDate면 "11-26 12:34:56"
