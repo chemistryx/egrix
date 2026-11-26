@@ -1,6 +1,6 @@
 /**
  * 경로별 요청 처리 (API 계층)
- *   GET /: 대시보드 화면
+ *   GET /, 그 외 /api/ 밖의 경로: web_root의 대시보드 화면 파일 (web/static)
  *   GET /api/status: 데몬 가동 여부와 가동 시간
  *   GET /api/connections: 지금 열려 있는 아웃바운드 연결과 판정 (연결 표)
  *   GET /api/events?since=N: 지나간 판정, 대응 기록 (타임라인 첫 로딩)
@@ -27,8 +27,8 @@ struct eg_route_result {
     uint64_t since;
 };
 
-// 가동 시간 기준점 기록, 웹 스레드 시작 전 1회 호출
-void router_init(void);
+// 가동 시간 기준점과 화면 파일 디렉터리 기록, 웹 스레드 시작 전 1회 호출
+void router_init(const char *web_root);
 
 /**
  * 경로 표에서 처리 함수를 찾아 응답 전송

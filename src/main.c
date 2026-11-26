@@ -271,7 +271,7 @@ static int start_threads(void)
 
     int rc = engine_start(&g_config, g_dry_run, g_use_llm);
     if (rc == 0)
-        rc = web_start();
+        rc = web_start(g_config.web_root);
 
     pthread_sigmask(SIG_SETMASK, &old, NULL);
     return rc;

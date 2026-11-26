@@ -71,12 +71,12 @@ int web_listen(const char *addr, uint16_t port)
     return 0;
 }
 
-int web_start(void)
+int web_start(const char *web_root)
 {
     for (int i = 0; i < EG_WEB_MAX_CLIENTS; i++)
         g_clients[i].fd = -1;
 
-    router_init();
+    router_init(web_root);
     g_stop = 0;
     if (pthread_create(&g_thread, NULL, web_main, NULL) != 0)
         return -1;

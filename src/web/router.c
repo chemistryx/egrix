@@ -2,9 +2,11 @@
 #include "core/conn_state.h"
 #include "core/event_ring.h"
 #include "web/sse.h"
+#include "web/static.h"
 #include "web/view.h"
 
 #include <json-c/json.h>
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -24,6 +26,7 @@ struct route {
 };
 
 static time_t g_started;
+static char g_web_root[PATH_MAX]; // 대시보드 화면 파일 디렉터리
 static struct eg_event_record g_events[EG_EVENT_RING_SIZE]; // 웹 스레드 전용
 
 static const struct route *find_route(const char *path);
@@ -32,8 +35,7 @@ static int send_api_ok(int fd, json_object *data);
 static int send_api_error(int fd, int status, const char *allow);
 static int send_error(int fd, const char *path, int status,
                       const char *allow);
-static int handle_index(int fd, const struct eg_http_request *req,
-                        struct eg_route_result *res);
+static int send_static(int fd, const struct eg_http_request *req);
 static int handle_status(int fd, const struct eg_http_request *req,
                          struct eg_route_result *res);
 static int handle_connections(int fd, const struct eg_http_request *req,
@@ -44,7 +46,6 @@ static int handle_stream(int fd, const struct eg_http_request *req,
                          struct eg_route_result *res);
 
 static const struct route ROUTES[] = {
-    { "GET", "/", handle_index }, // 대시보드 화면
     { "GET", "/api/status", handle_status }, // 데몬 상태
     { "GET", "/api/connections", handle_connections }, // 현재 연결 표
     { "GET", "/api/events", handle_events }, // 지나간 이벤트 기록
@@ -52,9 +53,10 @@ static const struct route ROUTES[] = {
 };
 
 
-void router_init(void)
+void router_init(const char *web_root)
 {
     g_started = time(NULL);
+    snprintf(g_web_root, sizeof(g_web_root), "%s", web_root);
 }
 
 void router_dispatch(int fd, const struct eg_http_request *req,
@@ -65,6 +67,10 @@ void router_dispatch(int fd, const struct eg_http_request *req,
     res->since = 0;
 
     const struct route *r = find_route(req->path);
+    if (r == NULL && !is_api_path(req->path)) {
+        res->status = send_static(fd, req);
+        return;
+    }
     if (r == NULL) {
         res->status = send_error(fd, req->path, 404, NULL);
         return;
@@ -95,6 +101,14 @@ static const struct route *find_route(const char *path)
 static int is_api_path(const char *path)
 {
     return strncmp(path, "/api/", 5) == 0;
+}
+
+// /api/ 밖의 경로는 화면 파일로 응답, GET만 허용
+static int send_static(int fd, const struct eg_http_request *req)
+{
+    if (strcmp(req->method, "GET") != 0)
+        return send_error(fd, req->path, 405, "GET");
+    return static_send(fd, g_web_root, req->path);
 }
 
 // {"status": true, "data": data} 전송, data 소유권은 이 함수로 넘어옴
@@ -143,17 +157,6 @@ static int send_error(int fd, const char *path, int status,
 
     http_send_error(fd, status, allow);
     return status;
-}
-
-// GET /, 대시보드 화면 (현재는 안내 문구만 출력)
-static int handle_index(int fd, const struct eg_http_request *req,
-                        struct eg_route_result *res)
-{
-    (void)req;
-    (void)res;
-    const char *body = "egrixd dashboard (not implemented yet)\n";
-    http_send(fd, 200, "text/plain", body, strlen(body));
-    return 200;
 }
 
 /**
