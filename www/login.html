@@ -4,79 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>egrix - Sign in</title>
-<style>
-  :root {
-    --bg: #f6f7f9;
-    --panel: #ffffff;
-    --border: #e2e5ea;
-    --text: #1f2328;
-    --muted: #6b7280;
-    --accent: #1c7ed6;
-    --error: #c92a2a;
-  }
-
-  * {
-    box-sizing: border-box;
-  }
-
-  body {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 100vh;
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font: 14px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif;
-  }
-
-  form {
-    width: 320px;
-    padding: 28px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-  }
-
-  h1 {
-    margin: 0 0 20px;
-    font-size: 20px;
-  }
-
-  label {
-    display: block;
-    margin-bottom: 4px;
-    color: var(--muted);
-  }
-
-  input {
-    width: 100%;
-    margin-bottom: 14px;
-    padding: 8px 10px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    font: inherit;
-  }
-
-  button {
-    width: 100%;
-    padding: 9px;
-    border: none;
-    border-radius: 6px;
-    background: var(--accent);
-    color: #ffffff;
-    font: inherit;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  .error {
-    margin: 0 0 14px;
-    color: var(--error);
-  }
-</style>
+<link rel="stylesheet" href="/assets/css/style.css">
 </head>
-<body>
+<body class="login">
 <form method="post" action="/api/login">
   <h1>egrix</h1>
   <p id="error" class="error" hidden></p>
@@ -91,19 +21,6 @@
   <button type="submit">Sign in</button>
 </form>
 
-<script>
-  // 로그인 실패 후 돌아온 주소("?error=1", "?error=locked")에 맞는 문구 표시
-  const ERRORS = {
-    "1": "Invalid username or password.",
-    "locked": "Too many failed attempts. Try again in 30 seconds.",
-  };
-
-  const code = new URLSearchParams(location.search).get("error");
-  if (code in ERRORS) {
-    const box = document.getElementById("error");
-    box.textContent = ERRORS[code];
-    box.hidden = false;
-  }
-</script>
+<script type="module" src="/assets/js/login.js"></script>
 </body>
 </html>
