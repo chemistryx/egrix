@@ -1,6 +1,8 @@
 #include "web/router.h"
 #include "core/conn_state.h"
 #include "core/event_ring.h"
+#include "core/logger.h"
+#include "web/auth.h"
 #include "web/sse.h"
 #include "web/static.h"
 #include "web/view.h"
@@ -10,6 +12,9 @@
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+
+#define EG_SESSION_COOKIE "egrix_session"
+#define EG_LOGIN_PAGE "/login.html"
 
 /**
  * 처리 함수는 보낸 응답의 상태 코드 반환 (로그용), 쿼리는 req->query
@@ -36,6 +41,15 @@ static int send_api_error(int fd, int status, const char *allow);
 static int send_error(int fd, const char *path, int status,
                       const char *allow);
 static int send_static(int fd, const struct eg_http_request *req);
+static int is_public_path(const char *path);
+static int has_session(const struct eg_http_request *req);
+static int deny(int fd, const char *path);
+static int send_redirect(int fd, int status, const char *location,
+                         const char *cookie);
+static int handle_login(int fd, const struct eg_http_request *req,
+                        struct eg_route_result *res);
+static int handle_logout(int fd, const struct eg_http_request *req,
+                         struct eg_route_result *res);
 static int handle_status(int fd, const struct eg_http_request *req,
                          struct eg_route_result *res);
 static int handle_connections(int fd, const struct eg_http_request *req,
@@ -50,6 +64,8 @@ static const struct route ROUTES[] = {
     { "GET", "/api/connections", handle_connections }, // 현재 연결 표
     { "GET", "/api/events", handle_events }, // 지나간 이벤트 기록
     { "GET", "/api/events/stream", handle_stream }, // 새 이벤트 실시간 수신
+    { "POST", "/api/login", handle_login }, // 로그인 폼 전송
+    { "POST", "/api/logout", handle_logout }, // 로그아웃
 };
 
 
@@ -65,6 +81,11 @@ void router_dispatch(int fd, const struct eg_http_request *req,
     res->status = 0;
     res->stream = 0;
     res->since = 0;
+
+    if (auth_enabled() && !is_public_path(req->path) && !has_session(req)) {
+        res->status = deny(fd, req->path);
+        return;
+    }
 
     const struct route *r = find_route(req->path);
     if (r == NULL && !is_api_path(req->path)) {
@@ -101,6 +122,46 @@ static const struct route *find_route(const char *path)
 static int is_api_path(const char *path)
 {
     return strncmp(path, "/api/", 5) == 0;
+}
+
+// 로그인 없이 접근 가능한 경로
+static int is_public_path(const char *path)
+{
+    return strcmp(path, EG_LOGIN_PAGE) == 0 || strcmp(path, "/api/login") == 0;
+}
+
+static int has_session(const struct eg_http_request *req)
+{
+    char token[EG_AUTH_TOKEN_LEN];
+    if (http_cookie_get(req->cookie, EG_SESSION_COOKIE, token,
+                        sizeof(token)) < 0)
+        return 0;
+    return auth_session_valid(token);
+}
+
+// 로그인하지 않은 요청: API는 401, 화면은 로그인 화면으로 이동
+static int deny(int fd, const char *path)
+{
+    if (is_api_path(path))
+        return send_api_error(fd, 401, NULL);
+    return send_redirect(fd, 302, EG_LOGIN_PAGE, NULL);
+}
+
+/**
+ * status(302, 303) 응답으로 location 이동
+ * cookie는 Set-Cookie 값, 없으면 NULL
+ */
+static int send_redirect(int fd, int status, const char *location,
+                         const char *cookie)
+{
+    char headers[512];
+    int n = snprintf(headers, sizeof(headers), "Location: %s\r\n", location);
+    if (cookie != NULL)
+        snprintf(headers + n, sizeof(headers) - (size_t)n,
+                 "Set-Cookie: %s\r\n", cookie);
+
+    http_send_headers(fd, status, "text/plain", headers, "", 0);
+    return status;
 }
 
 // /api/ 밖의 경로는 화면 파일로 응답, GET만 허용
@@ -251,4 +312,53 @@ static int handle_stream(int fd, const struct eg_http_request *req,
     if (sse_send_headers(fd) == 0)
         res->stream = 1;
     return 200;
+}
+
+/**
+ * POST /api/login, 로그인 폼(user, password) 확인
+ * 성공하면 세션 쿠키와 함께 대시보드로, 실패하면 로그인 화면으로 이동
+ */
+static int handle_login(int fd, const struct eg_http_request *req,
+                        struct eg_route_result *res)
+{
+    (void)res;
+    if (!auth_enabled())
+        return send_redirect(fd, 303, "/", NULL);
+
+    char user[EG_AUTH_FIELD_LEN] = "";
+    char password[EG_AUTH_FIELD_LEN] = "";
+    http_query_get(req->body, "user", user, sizeof(user));
+    http_query_get(req->body, "password", password, sizeof(password));
+
+    char token[EG_AUTH_TOKEN_LEN];
+    enum eg_login_result rc = auth_login(user, password, token);
+    explicit_bzero(password, sizeof(password));
+
+    if (rc == EG_LOGIN_LOCKED)
+        return send_redirect(fd, 303, EG_LOGIN_PAGE "?error=locked", NULL);
+    if (rc == EG_LOGIN_FAIL)
+        return send_redirect(fd, 303, EG_LOGIN_PAGE "?error=1", NULL);
+
+    char cookie[256];
+    snprintf(cookie, sizeof(cookie),
+             "%s=%s; Path=/; HttpOnly; SameSite=Strict; Max-Age=%d",
+             EG_SESSION_COOKIE, token, EG_AUTH_SESSION_SEC);
+    explicit_bzero(token, sizeof(token));
+    log_info("web: dashboard login (user %s)", user);
+    return send_redirect(fd, 303, "/", cookie);
+}
+
+// POST /api/logout, 세션 삭제와 쿠키 만료 후 로그인 화면으로 이동
+static int handle_logout(int fd, const struct eg_http_request *req,
+                         struct eg_route_result *res)
+{
+    (void)res;
+    char token[EG_AUTH_TOKEN_LEN];
+    if (http_cookie_get(req->cookie, EG_SESSION_COOKIE, token,
+                        sizeof(token)) == 0)
+        auth_logout(token);
+
+    return send_redirect(fd, 303, EG_LOGIN_PAGE,
+                         EG_SESSION_COOKIE "=; Path=/; HttpOnly; "
+                         "SameSite=Strict; Max-Age=0");
 }
