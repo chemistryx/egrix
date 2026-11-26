@@ -160,6 +160,30 @@
     background: var(--bg);
   }
 
+  /* 위험한 판정과 대응은 행 전체에 옅은 배경 */
+  tr.sev-block {
+    background: #fdf0f4;
+  }
+
+  tr.sev-review {
+    background: #fdf6e7;
+  }
+
+  tr.sev-error {
+    background: #fdeeee;
+  }
+
+  /* 새로 들어온 줄을 잠깐 강조 */
+  @keyframes flash {
+    from {
+      background: #fff3bf;
+    }
+  }
+
+  tr.fresh {
+    animation: flash 1.8s ease-out;
+  }
+
   tr.detail td {
     padding: 4px 8px 12px 40px;
     background: var(--bg);
@@ -241,6 +265,28 @@
   // 상세를 펼친 줄 (연결 표는 다시 그려도 펼친 상태 유지)
   const openConns = new Set();
   const openEvents = new Set();
+
+  // 직전 갱신에 있던 연결 (새 연결 강조용), 첫 갱신 전에는 null
+  let seenConns = null;
+
+  // 판정이나 이벤트 종류에 따른 행 배경 클래스, 강조가 필요 없으면 ""
+  function severityClass(label) {
+    if (label === "BLOCK" || label === "ACTION")
+      return "sev-block";
+    if (label === "REVIEW")
+      return "sev-review";
+    if (label === "ERROR")
+      return "sev-error";
+    return "";
+  }
+
+  function markRow(tr, label, fresh) {
+    const sev = severityClass(label);
+    if (sev)
+      tr.classList.add(sev);
+    if (fresh)
+      tr.classList.add("fresh");
+  }
 
   // 위험한 판정이 위로 오도록 정렬 순서
   const VERDICT_ORDER = { BLOCK: 0, REVIEW: 1, PENDING: 2, ALLOW: 3 };
@@ -395,6 +441,7 @@
   function renderConnections(list) {
     const rows = document.getElementById("conn-rows");
     rows.replaceChildren();
+    const seen = new Set();
 
     for (const conn of sortConnections(list)) {
       const tr = document.createElement("tr");
@@ -411,11 +458,14 @@
       rows.appendChild(tr);
 
       const key = `${conn.pid} ${conn.local} ${conn.remote}`;
+      seen.add(key);
+      markRow(tr, conn.verdict, seenConns !== null && !seenConns.has(key));
       makeExpandable(tr, key, openConns, () => connDetail(conn));
       if (openConns.has(key))
         rows.appendChild(connDetail(conn));
     }
 
+    seenConns = seen;
     document.getElementById("conn-title").textContent =
       `Connections (${list.length})`;
     document.getElementById("conn-empty").textContent =
@@ -444,7 +494,7 @@
     return parts.join(" ");
   }
 
-  function eventRow(ev) {
+  function eventRow(ev, fresh) {
     const tr = document.createElement("tr");
     tr.append(
       cell(ev.time.slice(11)),
@@ -454,14 +504,18 @@
       cell(eventSummary(ev))
     );
     tr.cells[3].classList.add("mono");
+    markRow(tr, ev.tag, fresh);
     makeExpandable(tr, ev.id, openEvents, () => eventDetail(ev));
     return tr;
   }
 
-  // 최신 이벤트를 맨 위에 추가하고 MAX_EVENTS를 넘는 오래된 줄 삭제
-  function addEvent(ev) {
+  /**
+   * 최신 이벤트를 맨 위에 추가하고 MAX_EVENTS를 넘는 오래된 줄 삭제
+   * fresh는 실시간으로 도착한 이벤트 (강조 표시)
+   */
+  function addEvent(ev, fresh) {
     const rows = document.getElementById("event-rows");
-    rows.prepend(eventRow(ev));
+    rows.prepend(eventRow(ev, fresh));
     while (rows.querySelectorAll("tr.row").length > MAX_EVENTS)
       rows.lastElementChild.remove();
     document.getElementById("event-empty").textContent = "";
@@ -478,7 +532,7 @@
     document.getElementById("event-empty").textContent =
       body.data.events.length === 0 ? "No events yet." : "";
     for (const ev of body.data.events)
-      addEvent(ev); // 오래된 순으로 와서 차례로 맨 위에 쌓음
+      addEvent(ev, false); // 오래된 순으로 와서 차례로 맨 위에 쌓음
     return body.data.last_id;
   }
 
@@ -490,7 +544,7 @@
     try {
       const lastId = await loadEvents();
       const stream = new EventSource(`/api/events/stream?since=${lastId}`);
-      stream.onmessage = (msg) => addEvent(JSON.parse(msg.data));
+      stream.onmessage = (msg) => addEvent(JSON.parse(msg.data), true);
     } catch (err) {
       setTimeout(startEvents, EVENT_RETRY_MS);
     }
