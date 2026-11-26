@@ -2,6 +2,7 @@
 #include "core/event_ring.h"
 #include "core/logger.h"
 #include "core/notify.h"
+#include "web/conn_watch.h"
 #include "web/http.h"
 #include "web/router.h"
 #include "web/sse.h"
@@ -17,9 +18,8 @@
 #include <unistd.h>
 
 #define EG_POLL_LISTEN 0 // pfds[0]: 수신 소켓
-#define EG_POLL_NOTIFY 1 // pfds[1]: 이벤트 알림 pipe
+#define EG_POLL_NOTIFY 1 // pfds[1]: core/notify 알림 pipe
 #define EG_POLL_FIRST_CLIENT 2
-#define EG_STREAM_BATCH 64 // 스트림 전송 시 한 번에 꺼내는 이벤트 수
 
 /**
  * 연결 하나의 상태, fd가 -1이면 빈 칸
@@ -31,8 +31,8 @@ struct client {
     size_t len;
     long accepted_ms; // 접속 시각 (단조 시계), 요청 시간 제한 기준
     int streaming;
-    uint64_t last_id; // 스트림으로 마지막에 보낸 이벤트 id
-    long last_write_ms; // 스트림 마지막 전송 시각, ping 간격 기준
+    struct eg_sse_stream sse; // streaming 1일 때 사용
+    long last_status_ms; // 스트림 마지막 status 전송 시각
 };
 
 static int g_listen_fd = -1;
@@ -40,7 +40,7 @@ static pthread_t g_thread;
 static volatile int g_stop;
 static int g_running; // 웹 스레드 실행 중 여부
 static struct client g_clients[EG_WEB_MAX_CLIENTS]; // 웹 스레드 전용
-static struct eg_event_record g_batch[EG_STREAM_BATCH]; // 웹 스레드 전용
+static struct eg_event_counts g_sent_counts; // 스트림에 마지막으로 알린 누적 수
 
 static void *web_main(void *arg);
 static int build_pollfds(struct pollfd *pfds, int *slots);
@@ -49,12 +49,15 @@ static void accept_clients(void);
 static void read_client(struct client *c);
 static void read_stream_client(struct client *c);
 static int respond(struct client *c, const struct eg_http_request *req);
-static void start_stream(struct client *c, uint64_t since);
+static void start_stream(struct client *c, const struct eg_route_result *res);
+static void handle_notify(int kinds);
 static void broadcast_events(void);
-static void push_events(struct client *c);
-static int send_batch(struct client *c, int n);
+static void broadcast_status(void);
+static void broadcast_conn(enum eg_conn_change change, unsigned long id,
+                           const struct eg_conn_entry *e, void *ctx);
+static int send_status(struct client *c);
+static void drop_stream(struct client *c);
 static void expire_clients(void);
-static void ping_stream(struct client *c, long now);
 static void close_client(struct client *c);
 static void set_nonblock_cloexec(int fd);
 static void set_blocking_for_send(int fd);
@@ -147,11 +150,9 @@ static void handle_ready(const struct pollfd *pfds, const int *slots, int n)
     if (pfds[EG_POLL_LISTEN].revents & POLLIN)
         accept_clients();
 
-    // 알림을 비운 뒤 전송하므로 그 사이 기록된 이벤트는 다음 알림으로 전달
-    if (pfds[EG_POLL_NOTIFY].revents & POLLIN) {
-        notify_drain();
-        broadcast_events();
-    }
+    // 알림을 비운 뒤 전송하므로 그 사이 생긴 변경은 다음 알림으로 전달
+    if (pfds[EG_POLL_NOTIFY].revents & POLLIN)
+        handle_notify(notify_drain());
 
     for (int i = EG_POLL_FIRST_CLIENT; i < n; i++) {
         struct client *c = &g_clients[slots[i]];
@@ -252,60 +253,89 @@ static int respond(struct client *c, const struct eg_http_request *req)
 
     if (!res.stream)
         return 0;
-    start_stream(c, res.since);
+    start_stream(c, &res);
     return 1;
 }
 
-// SSE 헤더를 보낸 연결을 스트림으로 전환, 시작 id 이후 밀린 이벤트부터 전송
-static void start_stream(struct client *c, uint64_t since)
+// SSE 헤더를 보낸 연결에 현재 상태를 보낸 뒤 스트림으로 전환
+static void start_stream(struct client *c, const struct eg_route_result *res)
 {
+    c->last_status_ms = now_ms();
+    if (sse_start(&c->sse, c->fd, res->since, &res->filter) < 0) {
+        drop_stream(c);
+        return;
+    }
+
     set_nonblock_cloexec(c->fd);
     c->streaming = 1;
-    c->last_id = since;
-    c->last_write_ms = now_ms();
-    push_events(c);
+}
+
+static void handle_notify(int kinds)
+{
+    if (kinds & EG_NOTIFY_EVENTS) {
+        broadcast_events();
+        broadcast_status();
+    }
+    if (kinds & EG_NOTIFY_CONNS)
+        conn_watch_update(broadcast_conn, NULL);
 }
 
 static void broadcast_events(void)
 {
     for (int i = 0; i < EG_WEB_MAX_CLIENTS; i++) {
-        if (g_clients[i].fd >= 0 && g_clients[i].streaming)
-            push_events(&g_clients[i]);
+        struct client *c = &g_clients[i];
+        if (c->fd >= 0 && c->streaming && sse_push_events(&c->sse) < 0)
+            drop_stream(c);
     }
 }
 
-/**
- * 마지막으로 보낸 id 이후 이벤트를 전송
- * 받는 쪽이 느려 한 번에 보내지 못하면 연결 종료
- * (브라우저가 Last-Event-ID로 재접속해 이어 받음)
- */
-static void push_events(struct client *c)
+// 누적 수가 마지막으로 알린 값과 다를 때만 전송
+static void broadcast_status(void)
 {
-    int n;
-    do {
-        n = event_ring_read_since(c->last_id, g_batch, EG_STREAM_BATCH);
-        if (send_batch(c, n) < 0) {
-            log_debug("web: stream too slow, closed");
-            close_client(c);
-            return;
-        }
-    } while (n == EG_STREAM_BATCH); // 더 남아 있을 수 있음
-}
+    struct eg_event_counts now;
+    event_ring_counts(&now);
+    if (memcmp(&now, &g_sent_counts, sizeof(now)) == 0)
+        return;
+    g_sent_counts = now;
 
-// g_batch의 이벤트 n개 전송, 하나라도 실패하면 -1
-static int send_batch(struct client *c, int n)
-{
-    for (int i = 0; i < n; i++) {
-        if (sse_send_event(c->fd, &g_batch[i]) < 0)
-            return -1;
-        c->last_id = g_batch[i].id;
-        c->last_write_ms = now_ms();
+    for (int i = 0; i < EG_WEB_MAX_CLIENTS; i++) {
+        struct client *c = &g_clients[i];
+        if (c->fd >= 0 && c->streaming && send_status(c) < 0)
+            drop_stream(c);
     }
-    return 0;
+}
+
+// 연결 변경 하나를 모든 스트림에 전송 (conn_watch_update 콜백)
+static void broadcast_conn(enum eg_conn_change change, unsigned long id,
+                           const struct eg_conn_entry *e, void *ctx)
+{
+    (void)ctx;
+    char buf[EG_SSE_MESSAGE_MAX];
+    int len = sse_format_conn(buf, sizeof(buf), change, id, e);
+    if (len < 0)
+        return;
+
+    for (int i = 0; i < EG_WEB_MAX_CLIENTS; i++) {
+        struct client *c = &g_clients[i];
+        if (c->fd >= 0 && c->streaming && sse_send(&c->sse, buf, len) < 0)
+            drop_stream(c);
+    }
+}
+
+static int send_status(struct client *c)
+{
+    c->last_status_ms = now_ms();
+    return sse_send_status(&c->sse);
+}
+
+static void drop_stream(struct client *c)
+{
+    log_debug("web: stream too slow, closed");
+    close_client(c);
 }
 
 /**
- * 요청 시간 제한 초과 연결 정리, 오래 전송이 없던 스트림에 ping 전송
+ * 요청 시간 제한 초과 연결 정리, 스트림에는 EG_SSE_STATUS_MS마다 status 전송
  * 아무것도 보내지 않은 연결은 브라우저의 미리 연결(preconnect)이므로
  * 응답 없이 종료, 요청 도중 멈춘 연결은 408 응답
  */
@@ -319,7 +349,9 @@ static void expire_clients(void)
             continue;
 
         if (c->streaming) {
-            ping_stream(c, now);
+            if (now - c->last_status_ms >= EG_SSE_STATUS_MS &&
+                send_status(c) < 0)
+                drop_stream(c);
             continue;
         }
 
@@ -332,17 +364,6 @@ static void expire_clients(void)
         }
         close_client(c);
     }
-}
-
-// 마지막 전송 후 EG_SSE_PING_MS가 지난 스트림에 ping, 실패하면 종료
-static void ping_stream(struct client *c, long now)
-{
-    if (now - c->last_write_ms < EG_SSE_PING_MS)
-        return;
-
-    c->last_write_ms = now;
-    if (sse_send_ping(c->fd) < 0)
-        close_client(c);
 }
 
 static void close_client(struct client *c)

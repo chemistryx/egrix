@@ -22,7 +22,7 @@
 /**
  * 처리 함수는 보낸 응답의 상태 코드 반환 (로그용), 쿼리는 req->query
  * 응답을 보내기 전 실패 시 -1 반환, router_dispatch가 500 응답
- * 스트림을 여는 처리 함수만 res의 stream, since 설정
+ * 스트림을 여는 처리 함수만 res의 stream, since, filter 설정
  */
 typedef int (*route_handler)(int fd, const struct eg_http_request *req,
                              struct eg_route_result *res);
@@ -70,7 +70,7 @@ static const struct route ROUTES[] = {
     { "GET", "/api/status", handle_status }, // 데몬 상태
     { "GET", "/api/connections", handle_connections }, // 현재 연결 표
     { "GET", "/api/events", handle_events }, // 지나간 이벤트 기록
-    { "GET", "/api/events/stream", handle_stream }, // 새 이벤트 실시간 수신
+    { "GET", "/api/stream", handle_stream }, // 실시간 변경 수신 (SSE)
     { "GET", "/api/session", handle_session }, // 현재 로그인 상태
     { "POST", "/api/login", handle_login }, // 로그인 폼 전송
     { "POST", "/api/logout", handle_logout }, // 로그아웃
@@ -89,6 +89,7 @@ void router_dispatch(int fd, const struct eg_http_request *req,
     res->status = 0;
     res->stream = 0;
     res->since = 0;
+    res->filter.root = -1;
 
     if (auth_enabled() && !is_public_path(req->path) && !has_session(req)) {
         res->status = deny(fd, req->path);
@@ -112,6 +113,24 @@ void router_dispatch(int fd, const struct eg_http_request *req,
     res->status = r->handler(fd, req, res);
     if (res->status < 0)
         res->status = send_error(fd, req->path, 500, NULL);
+}
+
+json_object *router_status(void)
+{
+    struct eg_event_counts n;
+    event_ring_counts(&n);
+
+    json_object *counts = json_object_new_object();
+    json_object_object_add(counts, "block", json_object_new_int64(n.block));
+    json_object_object_add(counts, "review", json_object_new_int64(n.review));
+    json_object_object_add(counts, "action", json_object_new_int64(n.action));
+    json_object_object_add(counts, "error", json_object_new_int64(n.error));
+
+    json_object *data = json_object_new_object();
+    json_object_object_add(data, "uptime_sec",
+                           json_object_new_int64(time(NULL) - g_started));
+    json_object_object_add(data, "counts", counts);
+    return data;
 }
 
 
@@ -236,35 +255,18 @@ static int send_error(int fd, const char *path, int status,
     return status;
 }
 
-/**
- * GET /api/status, 데몬 가동 여부와 누적 판정 수
- * 대시보드 상단 상태와 요약 수치에 사용
- * data: {"uptime_sec": N, "counts": {"block", "review", "action", "error"}}
- */
+// GET /api/status, 데몬 가동 시간과 누적 판정 수 조회
 static int handle_status(int fd, const struct eg_http_request *req,
                          struct eg_route_result *res)
 {
     (void)req;
     (void)res;
-    struct eg_event_counts n;
-    event_ring_counts(&n);
-
-    json_object *counts = json_object_new_object();
-    json_object_object_add(counts, "block", json_object_new_int64(n.block));
-    json_object_object_add(counts, "review", json_object_new_int64(n.review));
-    json_object_object_add(counts, "action", json_object_new_int64(n.action));
-    json_object_object_add(counts, "error", json_object_new_int64(n.error));
-
-    json_object *data = json_object_new_object();
-    json_object_object_add(data, "uptime_sec",
-                           json_object_new_int64(time(NULL) - g_started));
-    json_object_object_add(data, "counts", counts);
-    return send_api_ok(fd, data);
+    return send_api_ok(fd, router_status());
 }
 
 /**
  * GET /api/connections, 지금 열려 있는 아웃바운드 연결과 각 판정
- * 대시보드 연결 표를 주기적으로 갱신하는 용도, 끊긴 연결은 포함되지 않음
+ * 이후 변경은 /api/stream의 connections 이벤트로 수신, 끊긴 연결은 제외
  * data: [{연결, 프로세스, 판정}, ...]
  * 읽기 잠금 안에서는 JSON 생성만 하고 전송은 잠금 해제 후
  */
@@ -291,7 +293,7 @@ static int handle_connections(int fd, const struct eg_http_request *req,
  * limit 기본 50, 최대 200 (넘으면 200으로 줄임)
  * filter는 core/event_filter 식, 문법 오류는 400과 오류 위치 문구
  * data: {"last_id": 최신 id, "has_more": 더 오래된 기록 여부, "events": [...]}
- * 실시간 수신은 /api/events/stream?since=last_id로 이어 받음
+ * 실시간 수신은 /api/stream?since=last_id로 이어 받음
  */
 static int handle_events(int fd, const struct eg_http_request *req,
                          struct eg_route_result *res)
@@ -333,9 +335,9 @@ static int handle_events(int fd, const struct eg_http_request *req,
 }
 
 /**
- * GET /api/events/stream, 새 판정과 대응 이벤트 실시간 수신 (SSE)
- * 대시보드 타임라인 실시간 갱신 용도, 응답 헤더 전송 후 연결 유지
- * 이후 이벤트 전송은 web.c 이벤트 루프가 담당
+ * GET /api/stream?since=N&filter=F, 실시간 변경 수신 (SSE)
+ * 응답 헤더 전송 후 연결 유지, 이후 전송은 web.c 이벤트 루프가 담당
+ * filter는 events에만 적용, 문법 오류는 400
  * 헤더 전송 실패 시 stream을 0으로 두어 호출자가 연결 종료
  */
 static int handle_stream(int fd, const struct eg_http_request *req,
@@ -343,6 +345,12 @@ static int handle_stream(int fd, const struct eg_http_request *req,
 {
     if (sse_resolve_since(req, &res->since) < 0)
         return send_api_error(fd, 400, NULL);
+
+    char text[EG_FILTER_MAX_LEN + 2] = "";
+    http_query_get(req->query, "filter", text, sizeof(text));
+    char err[EG_FILTER_ERR_LEN];
+    if (event_filter_parse(text, &res->filter, err, sizeof(err)) < 0)
+        return send_api_fail(fd, 400, err, NULL);
 
     if (sse_send_headers(fd) == 0)
         res->stream = 1;

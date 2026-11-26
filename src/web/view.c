@@ -14,6 +14,8 @@ static json_object *iso_time(time_t t);
 json_object *view_conn(const struct eg_conn_entry *e)
 {
     json_object *obj = json_object_new_object();
+    json_object_object_add(obj, "id",
+                           json_object_new_int64((int64_t)e->conn.inode));
     json_object_object_add(obj, "pid", json_object_new_int(e->pid));
     json_object_object_add(obj, "process", json_object_new_string(e->comm));
     json_object_object_add(obj, "user", json_object_new_string(e->user));

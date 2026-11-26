@@ -1,9 +1,22 @@
 #include "web/sse.h"
+#include "core/event_match.h"
+#include "core/event_ring.h"
+#include "web/router.h"
 #include "web/view.h"
 
 #include <stdio.h>
 
-#define EG_SSE_EVENT_MAX 8192 // 이벤트 하나의 전송 크기 상한
+#define EG_SSE_BATCH 64 // 이벤트 기록을 한 번에 꺼내는 수
+
+static struct eg_event_record g_batch[EG_SSE_BATCH]; // 웹 스레드 전용
+
+static void sync_conn(enum eg_conn_change change, unsigned long id,
+                      const struct eg_conn_entry *e, void *ctx);
+static int send_event(struct eg_sse_stream *s,
+                      const struct eg_event_record *r);
+static int format(char *buf, size_t size, const char *event, uint64_t id,
+                  json_object *data);
+
 
 int sse_resolve_since(const struct eg_http_request *req, uint64_t *since)
 {
@@ -39,26 +52,124 @@ int sse_send_headers(int fd)
     return http_send_raw(fd, head, (size_t)n);
 }
 
-int sse_send_event(int fd, const struct eg_event_record *r)
+int sse_start(struct eg_sse_stream *s, int fd, uint64_t since,
+              const struct eg_event_filter *filter)
 {
-    json_object *obj = view_event(r);
-    const char *json = json_object_to_json_string_ext(obj,
-                                                      JSON_C_TO_STRING_PLAIN);
+    s->fd = fd;
+    s->live = 0;
+    s->last_id = since;
+    s->filter = *filter;
 
-    // JSON 문자열의 줄바꿈은 이스케이프되므로 data 한 줄로 전송 가능
-    char buf[EG_SSE_EVENT_MAX];
-    int n = snprintf(buf, sizeof(buf), "id: %llu\ndata: %s\n\n",
-                     (unsigned long long)r->id, json);
-    json_object_put(obj);
-
-    if (n < 0 || (size_t)n >= sizeof(buf))
+    if (sse_send_status(s) < 0)
         return -1;
-    return http_send_nowait(fd, buf, (size_t)n);
+
+    conn_watch_snapshot(sync_conn, s);
+    if (s->fd < 0)
+        return -1; // sync_conn에서 전송 실패
+
+    if (sse_push_events(s) < 0)
+        return -1;
+    s->live = 1;
+    return 0;
 }
 
-int sse_send_ping(int fd)
+int sse_push_events(struct eg_sse_stream *s)
 {
-    static const char ping[] = ": ping\n\n";
-    return http_send_nowait(fd, ping, sizeof(ping) - 1);
+    int n;
+    do {
+        n = event_ring_read_since(s->last_id, g_batch, EG_SSE_BATCH);
+        for (int i = 0; i < n; i++) {
+            const struct eg_event_record *r = &g_batch[i];
+            if (event_match(&s->filter, r) && send_event(s, r) < 0)
+                return -1;
+            s->last_id = r->id;
+        }
+    } while (n == EG_SSE_BATCH); // 더 남아 있을 수 있음
+    return 0;
 }
 
+int sse_send_status(struct eg_sse_stream *s)
+{
+    char buf[EG_SSE_MESSAGE_MAX];
+    json_object *data = router_status();
+    int len = format(buf, sizeof(buf), "status", 0, data);
+    json_object_put(data);
+    if (len < 0)
+        return -1;
+    return sse_send(s, buf, len);
+}
+
+int sse_format_conn(char *buf, size_t size, enum eg_conn_change change,
+                    unsigned long id, const struct eg_conn_entry *e)
+{
+    static const char *const TYPES[] = {
+        [EG_CONN_ADDED] = "added",
+        [EG_CONN_MODIFIED] = "modified",
+        [EG_CONN_REMOVED] = "removed",
+    };
+
+    json_object *data = json_object_new_object();
+    json_object_object_add(data, "type",
+                           json_object_new_string(TYPES[change]));
+    if (change == EG_CONN_REMOVED)
+        json_object_object_add(data, "id", json_object_new_int64((int64_t)id));
+    else
+        json_object_object_add(data, "conn", view_conn(e));
+
+    int len = format(buf, size, "connections", 0, data);
+    json_object_put(data);
+    return len;
+}
+
+int sse_send(struct eg_sse_stream *s, const char *buf, int len)
+{
+    if (s->live)
+        return http_send_nowait(s->fd, buf, (size_t)len);
+    return http_send_raw(s->fd, buf, (size_t)len);
+}
+
+
+// 새 스트림 하나에 연결 전송 (conn_watch_snapshot 콜백), 실패하면 fd를 -1로
+static void sync_conn(enum eg_conn_change change, unsigned long id,
+                      const struct eg_conn_entry *e, void *ctx)
+{
+    struct eg_sse_stream *s = ctx;
+    if (s->fd < 0)
+        return;
+
+    char buf[EG_SSE_MESSAGE_MAX];
+    int len = sse_format_conn(buf, sizeof(buf), change, id, e);
+    if (len >= 0 && sse_send(s, buf, len) < 0)
+        s->fd = -1;
+}
+
+static int send_event(struct eg_sse_stream *s,
+                      const struct eg_event_record *r)
+{
+    char buf[EG_SSE_MESSAGE_MAX];
+    json_object *data = view_event(r);
+    int len = format(buf, sizeof(buf), "events", r->id, data);
+    json_object_put(data);
+    if (len < 0)
+        return -1;
+    return sse_send(s, buf, len);
+}
+
+// 메시지 하나를 buf에 작성, id가 0이면 id 줄 생략, buf가 부족하면 -1
+static int format(char *buf, size_t size, const char *event, uint64_t id,
+                  json_object *data)
+{
+    // JSON 문자열의 줄바꿈은 이스케이프되므로 data 한 줄로 전송 가능
+    const char *json = json_object_to_json_string_ext(data,
+                                                      JSON_C_TO_STRING_PLAIN);
+    int n;
+    if (id != 0)
+        n = snprintf(buf, size, "event: %s\nid: %llu\ndata: %s\n\n", event,
+                     (unsigned long long)id, json);
+    else
+        n = snprintf(buf, size, "event: %s\ndata: %s\n\n", event, json);
+
+    if (n < 0 || (size_t)n >= size)
+        return -1;
+    return n;
+}
