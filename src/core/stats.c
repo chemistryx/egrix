@@ -27,8 +27,10 @@ void stats_record_conns(int conns, int pending)
 {
     pthread_mutex_lock(&g_lock);
     struct eg_stats_minute *m = current_slot();
-    m->conns = conns;
-    m->pending = pending;
+    if (conns > m->conns)
+        m->conns = conns;
+    if (pending > m->pending)
+        m->pending = pending;
     pthread_mutex_unlock(&g_lock);
 }
 

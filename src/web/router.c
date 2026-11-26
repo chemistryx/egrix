@@ -297,7 +297,8 @@ static int handle_connections(int fd, const struct eg_http_request *req,
 /**
  * GET /api/stats, 최근 60분의 분 단위 통계 (오래된 분부터, 마지막이 현재 분)
  * data: {"minutes": [{"t": 분 시작 Unix 시각, "allow", "review", "block",
- *   "conns", "pending"}, ...]}, 기록이 없는 분의 conns, pending은 null
+ *   "conns", "pending"}, ...]}
+ * conns, pending은 그 분의 최댓값, 기록이 없는 분은 null
  */
 static int handle_stats(int fd, const struct eg_http_request *req,
                         struct eg_route_result *res)

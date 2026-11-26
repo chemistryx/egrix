@@ -1,7 +1,7 @@
 /**
  * 최근 60분의 분 단위 통계 (대시보드 수치 카드, Activity 차트)
  * 이벤트 기록 시 판정 종류별 개수를 더하고,
- * 연결 목록 공개 시 그 분의 열린 연결 수와 PENDING 수를 기록
+ * 연결 목록 공개 시 그 분의 열린 연결 수와 PENDING 수의 최댓값을 기록
  * 기록은 스캔, LLM 워커, 대응기 스레드, 조회는 웹 스레드 (mutex)
  */
 #ifndef EGRIX_STATS_H
@@ -16,14 +16,14 @@ struct eg_stats_minute {
     unsigned allow;
     unsigned review;
     unsigned block;
-    int conns; // 그 분에 마지막으로 공개한 연결 수, 기록이 없으면 -1
-    int pending; // 그 분에 마지막으로 공개한 PENDING 수, 기록이 없으면 -1
+    int conns; // 그 분에 공개한 연결 수의 최댓값, 기록이 없으면 -1
+    int pending; // 그 분에 공개한 PENDING 수의 최댓값, 기록이 없으면 -1
 };
 
 // 이벤트 종류(tag)를 현재 분에 더함, ALLOW, REVIEW, BLOCK 외에는 무시
 void stats_count_event(const char *tag);
 
-// 현재 분의 열린 연결 수와 PENDING 수 기록 (마지막 값으로 덮어씀)
+// 현재 분의 열린 연결 수와 PENDING 수 기록 (그 분의 최댓값 유지)
 void stats_record_conns(int conns, int pending);
 
 /**
