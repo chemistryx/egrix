@@ -16,12 +16,14 @@
 #define EG_HTTP_PATH_LEN 256 // 경로와 쿼리 문자열을 합친 최대 길이
 #define EG_HTTP_ID_LEN 32
 #define EG_HTTP_BODY_MAX 1024 // 요청 본문 최대 크기 (로그인 폼)
+#define EG_HTTP_COOKIE_LEN 512
 
 struct eg_http_request {
     char method[EG_HTTP_METHOD_LEN];
     char path[EG_HTTP_PATH_LEN]; // "?" 앞부분, 경로 분기 기준
     char query[EG_HTTP_PATH_LEN]; // "?" 뒷부분 (예: "since=120"), 없으면 ""
     char last_event_id[EG_HTTP_ID_LEN]; // SSE 재접속 시 Last-Event-ID 헤더
+    char cookie[EG_HTTP_COOKIE_LEN]; // Cookie 헤더 값, 없으면 ""
     char body[EG_HTTP_BODY_MAX]; // Content-Length만큼의 본문 ('\0' 종료)
     size_t body_len;
 };
@@ -36,7 +38,7 @@ int http_listen(const char *addr, uint16_t port);
 /**
  * 지금까지 받은 요청 버퍼(buf, len바이트, '\0' 종료) 해석
  * 헤더 끝(빈 줄)이 있으면 요청 줄(메서드, 경로, 쿼리, 버전),
- * Last-Event-ID 헤더, Content-Length만큼의 본문을 out에 저장
+ * Last-Event-ID, Cookie 헤더, Content-Length만큼의 본문을 out에 저장
  * 반환값: 성공 0, 헤더 끝이나 본문 미도착 EG_HTTP_INCOMPLETE,
  *   형식 오류 400, 본문 과다 413, 경로 과다 414
  */
@@ -87,6 +89,10 @@ int http_query_get(const char *query, const char *key, char *out,
  * 반환값: 성공 또는 key 없음 0 (없으면 out 유지), 숫자가 아니면 -1
  */
 int http_query_u64(const char *query, const char *key, uint64_t *out);
+
+// Cookie 헤더("a=1; b=2")에서 name의 값을 out에 복사, 없으면 -1
+int http_cookie_get(const char *cookie, const char *name, char *out,
+                    size_t size);
 
 // 숫자로만 구성된 문자열을 정수로 해석, 아니면 -1
 int http_parse_u64(const char *s, uint64_t *out);

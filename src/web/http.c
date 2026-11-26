@@ -63,6 +63,7 @@ int http_parse_request(const char *buf, size_t len,
 
     read_header(buf, "Last-Event-ID:", out->last_event_id,
                 sizeof(out->last_event_id));
+    read_header(buf, "Cookie:", out->cookie, sizeof(out->cookie));
     return read_body(buf, len, out);
 }
 int http_send(int fd, int status, const char *content_type,
@@ -149,6 +150,29 @@ int http_query_u64(const char *query, const char *key, uint64_t *out)
     return http_parse_u64(value, out);
 }
 
+int http_cookie_get(const char *cookie, const char *name, char *out,
+                    size_t size)
+{
+    size_t name_len = strlen(name);
+    const char *p = cookie;
+
+    while (*p != '\0') {
+        while (*p == ' ')
+            p++;
+        size_t pair_len = strcspn(p, ";");
+        if (pair_len > name_len && strncmp(p, name, name_len) == 0 &&
+            p[name_len] == '=') {
+            size_t value_len = pair_len - name_len - 1;
+            snprintf(out, size, "%.*s", (int)value_len, p + name_len + 1);
+            return 0;
+        }
+        p += pair_len;
+        if (*p == ';')
+            p++;
+    }
+    return -1;
+}
+
 int http_parse_u64(const char *s, uint64_t *out)
 {
     if (*s == '\0')
@@ -166,8 +190,14 @@ const char *http_status_text(int status)
     switch (status) {
     case 200:
         return "OK";
+    case 302:
+        return "Found";
+    case 303:
+        return "See Other";
     case 400:
         return "Bad Request";
+    case 401:
+        return "Unauthorized";
     case 404:
         return "Not Found";
     case 405:
