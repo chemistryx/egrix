@@ -1,6 +1,7 @@
 #include "core/event_ring.h"
 #include "core/event_match.h"
 #include "core/notify.h"
+#include "core/stats.h"
 
 #include <pthread.h>
 #include <stdio.h>
@@ -35,6 +36,7 @@ void event_ring_push(enum eg_log_level level, const char *tag,
     count_tag(tag);
 
     pthread_mutex_unlock(&g_lock);
+    stats_count_event(tag);
     notify_send(EG_NOTIFY_EVENTS);
 }
 

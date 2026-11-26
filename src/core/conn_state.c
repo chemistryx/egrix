@@ -1,6 +1,7 @@
 #include "core/conn_state.h"
 #include "core/logger.h"
 #include "core/notify.h"
+#include "core/stats.h"
 
 #include <pthread.h>
 #include <stdio.h>
@@ -20,6 +21,7 @@ static pthread_rwlock_t g_lock = PTHREAD_RWLOCK_INITIALIZER;
 static int g_overflow_warned; // 초과 경고 반복 방지
 
 static int cmp_entry(const void *a, const void *b);
+static int count_pending(const struct conn_list *list);
 static void warn_overflow(int dropped);
 
 
@@ -52,6 +54,7 @@ void conn_state_commit(void)
     warn_overflow(g_building->dropped);
     qsort(g_building->entries, (size_t)g_building->n,
           sizeof(g_building->entries[0]), cmp_entry);
+    stats_record_conns(g_building->n, count_pending(g_building));
 
     // 잠금 구간은 포인터 교체뿐
     pthread_rwlock_wrlock(&g_lock);
@@ -105,6 +108,16 @@ static int cmp_entry(const void *a, const void *b)
     if (x > y)
         return 1;
     return 0;
+}
+
+static int count_pending(const struct conn_list *list)
+{
+    int pending = 0;
+    for (int i = 0; i < list->n; i++) {
+        if (list->entries[i].judgement.verdict == EG_VERDICT_PENDING)
+            pending++;
+    }
+    return pending;
 }
 
 // 넘치기 시작한 스캔에서 1회 경고, 다시 줄어들면 경고 상태 해제
