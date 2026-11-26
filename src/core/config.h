@@ -20,6 +20,8 @@
 #define EG_DEFAULT_WEB_ROOT "www"
 #define EG_DEFAULT_PID_FILE "/run/egrixd.pid"
 #define EG_ADDR_LEN 16 // IPv4 문자열 최대 길이 + 1
+#define EG_WEB_USER_LEN 64
+#define EG_WEB_PASSWORD_LEN 128
 
 struct eg_config {
     int daemon; // 백그라운드 실행 여부 (dry-run 제외)
@@ -32,6 +34,8 @@ struct eg_config {
     char web_addr[EG_ADDR_LEN]; // 대시보드 수신 주소, 루프백 외에는 외부 노출
     int web_port; // 대시보드 포트, 사용 중이면 시작 실패
     char web_root[PATH_MAX]; // 대시보드 화면 파일 디렉터리
+    char web_user[EG_WEB_USER_LEN]; // 로그인 계정, 비어 있으면 인증 없음
+    char web_password[EG_WEB_PASSWORD_LEN];
     enum eg_log_level log_level;
     char log_file[PATH_MAX]; // 로그 파일 경로, 비어 있으면 파일 기록 없음
     int syslog; // syslog 기록 여부

@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 static int parse_line(char *line, struct eg_config *out);
@@ -17,6 +18,8 @@ static int parse_yes_no(const char *value, int *out);
 static int parse_ipv4(const char *value, char *out, size_t size);
 static int copy_value(const char *value, char *out, size_t size);
 static void to_absolute(char *path, size_t size);
+static void check_secret_mode(FILE *fp, const char *path,
+                              const struct eg_config *cfg);
 
 
 void config_defaults(struct eg_config *out)
@@ -48,6 +51,7 @@ int config_load(const char *path, struct eg_config *out)
             log_warn("config: %s:%d: invalid line, skipped", path, lineno);
     }
 
+    check_secret_mode(fp, path, out);
     fclose(fp);
 
     to_absolute(out->pid_file, sizeof(out->pid_file));
@@ -102,6 +106,11 @@ static int apply_option(struct eg_config *out, const char *key,
         return parse_int(value, 1, 65535, &out->web_port);
     if (strcmp(key, "web_root") == 0)
         return copy_value(value, out->web_root, sizeof(out->web_root));
+    if (strcmp(key, "web_user") == 0)
+        return copy_value(value, out->web_user, sizeof(out->web_user));
+    if (strcmp(key, "web_password") == 0)
+        return copy_value(value, out->web_password,
+                          sizeof(out->web_password));
     if (strcmp(key, "log_level") == 0)
         return log_parse_level(value, &out->log_level);
     if (strcmp(key, "syslog") == 0)
@@ -186,4 +195,17 @@ static void to_absolute(char *path, size_t size)
     memmove(path + cwd_len + 1, path, path_len + 1);
     memcpy(path, cwd, cwd_len);
     path[cwd_len] = '/';
+}
+
+// 비밀번호가 들어 있는데 그룹, 다른 사용자도 읽을 수 있는 설정 파일이면 경고
+static void check_secret_mode(FILE *fp, const char *path,
+                              const struct eg_config *cfg)
+{
+    if (cfg->web_password[0] == '\0')
+        return;
+
+    struct stat st;
+    if (fstat(fileno(fp), &st) == 0 && (st.st_mode & (S_IRWXG | S_IRWXO)))
+        log_warn("config: %s contains web_password and is accessible by "
+                 "other users (chmod 600 recommended)", path);
 }
