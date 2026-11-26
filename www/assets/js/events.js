@@ -1,6 +1,5 @@
 import {
-  RETRY_MS, connectStream, eventRow, getJson, setStatus, setText,
-  setupSession,
+  connectStream, eventRow, getJson, scheduleRetry, setText, setUptime,
 } from "./common.js";
 
 const PAGE_SIZE = 100;
@@ -91,8 +90,7 @@ async function reload() {
   try {
     body = await getJson(`/api/events?${query({ limit: PAGE_SIZE })}`);
   } catch (err) {
-    setStatus(false, 0);
-    setTimeout(reload, RETRY_MS);
+    scheduleRetry(reload);
     return;
   }
   if (gen !== generation)
@@ -114,7 +112,7 @@ async function reload() {
 
   const url = `/api/stream?${query({ since: body.data.last_id })}`;
   stream = connectStream(url, {
-    status: (data) => setStatus(true, data.uptime_sec),
+    status: (data) => setUptime(data.uptime_sec),
     events: prependEvent,
   }, reload);
 }
@@ -176,5 +174,4 @@ function setupFilter() {
 }
 
 setupFilter();
-setupSession();
 reload();

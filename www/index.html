@@ -7,21 +7,7 @@
 <link rel="stylesheet" href="/assets/css/style.css">
 </head>
 <body>
-<header>
-  <h1>egrix</h1>
-  <nav>
-    <a href="/" class="active">Dashboard</a>
-    <a href="/events.html">Events</a>
-  </nav>
-  <div id="status" class="status">
-    <span class="dot"></span>
-    <span id="status-text">connecting</span>
-  </div>
-  <span id="uptime" class="status"></span>
-  <form id="logout" method="post" action="/api/logout" hidden>
-    <button type="submit">Sign out</button>
-  </form>
-</header>
+<egrix-header active="dashboard"></egrix-header>
 
 <main>
   <div class="cards">
@@ -86,7 +72,9 @@
     <p id="event-empty" class="empty">Loading...</p>
   </section>
 </main>
+<egrix-footer></egrix-footer>
 
+<script type="module" src="/assets/js/layout.js"></script>
 <script type="module" src="/assets/js/dashboard.js"></script>
 </body>
 </html>

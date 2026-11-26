@@ -1,6 +1,6 @@
 import {
-  RETRY_MS, badgeCell, cell, connectStream, detailRow, eventRow, getJson,
-  judgedBy, makeExpandable, markRow, setStatus, setText, setupSession,
+  badgeCell, cell, connectStream, detailRow, eventRow, getJson, judgedBy,
+  makeExpandable, markRow, scheduleRetry, setText, setUptime,
 } from "./common.js";
 
 const MAX_EVENTS = 50; // 화면에 남기는 최근 이벤트 수, 전체는 로그 페이지
@@ -20,7 +20,7 @@ let seenConns = null;
 const VERDICT_ORDER = { BLOCK: 0, REVIEW: 1, PENDING: 2, ALLOW: 3 };
 
 function applyStatus(data) {
-  setStatus(true, data.uptime_sec);
+  setUptime(data.uptime_sec);
   setText("count-block", data.counts.block);
   setText("count-review", data.counts.review);
 }
@@ -138,8 +138,7 @@ async function start() {
   try {
     lastId = await loadEvents();
   } catch (err) {
-    setStatus(false, 0);
-    setTimeout(start, RETRY_MS);
+    scheduleRetry(start);
     return;
   }
 
@@ -154,5 +153,4 @@ async function start() {
   };
 }
 
-setupSession();
 start();

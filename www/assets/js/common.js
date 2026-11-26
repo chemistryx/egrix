@@ -1,4 +1,4 @@
-// 화면 공통 함수 (API 요청, 실시간 스트림, 상단 상태, 표의 칸과 상세 행 생성)
+// 화면 공통 함수 (API 요청, 실시간 스트림, 표의 칸과 상세 행 생성)
 
 export const RETRY_MS = 3000; // 스트림이 닫혔을 때 다시 연결하기까지 대기
 
@@ -38,26 +38,13 @@ export async function getJson(url) {
   return res.json();
 }
 
-// 초 -> "2d 3h", "3h 12m", "12m" 형식 (status를 받을 때만 갱신하므로 분 단위)
-function formatUptime(sec) {
-  const d = Math.floor(sec / 86400);
-  const h = Math.floor(sec % 86400 / 3600);
-  const m = Math.floor(sec % 3600 / 60);
+let retryTimer = null; // 다시 연결 대기 중인 타이머
 
-  if (d > 0)
-    return `${d}d ${h}h`;
-  if (h > 0)
-    return `${h}h ${m}m`;
-  return `${m}m`;
-}
-
-// 데몬 응답 여부에 따라 상단 상태 표시 갱신
-export function setStatus(running, uptimeSec) {
-  const status = document.getElementById("status");
-  status.classList.toggle("ok", running);
-  status.classList.toggle("down", !running);
-  setText("status-text", running ? "running" : "disconnected");
-  setText("uptime", running ? `up ${formatUptime(uptimeSec)}` : "");
+// 헤더의 끊김 배너 표시 (헤더가 없는 화면에서는 무시)
+export function setConnected(connected) {
+  const header = document.querySelector("egrix-header");
+  if (header)
+    header.setConnected(connected);
 }
 
 /**
@@ -65,23 +52,31 @@ export function setStatus(running, uptimeSec) {
  * (data는 JSON 해석 후 전달)
  * 잠시 끊기면 브라우저가 Last-Event-ID로 자동 재접속
  * 재접속을 멈추면(로그인 만료 등) restart를 다시 호출
+ * 헤더의 Reconnect 버튼은 기다리지 않고 바로 restart
  */
 export function connectStream(url, handlers, restart) {
   const stream = new EventSource(url);
+  stream.addEventListener("open", () => setConnected(true));
   stream.onerror = () => onStreamError(stream, restart);
   for (const [name, handle] of Object.entries(handlers)) {
     stream.addEventListener(name, (msg) => handle(JSON.parse(msg.data)));
   }
+
+  setReconnect(() => {
+    clearTimeout(retryTimer);
+    stream.close();
+    restart();
+  });
   return stream;
 }
 
 /**
- * 재접속 중이면 상단에 끊김 표시
+ * 재접속 중이면 끊김 배너 표시
  * 브라우저가 재접속을 멈춘 경우 상태를 확인해
  * 401이면 로그인 화면으로 이동(getJson), 그 외에는 restart로 처음부터 다시 연결
  */
 async function onStreamError(stream, restart) {
-  setStatus(false, 0);
+  setConnected(false);
   if (stream.readyState !== EventSource.CLOSED)
     return;
 
@@ -90,7 +85,34 @@ async function onStreamError(stream, restart) {
   } catch (err) {
     // 데몬 응답 없음, 잠시 후 다시 연결
   }
-  setTimeout(restart, RETRY_MS);
+  scheduleRetry(restart);
+}
+
+/**
+ * 끊김 배너를 띄우고 RETRY_MS 뒤 restart 호출
+ * 배너의 Reconnect를 누르면 기다리지 않고 바로 호출
+ */
+export function scheduleRetry(restart) {
+  setConnected(false);
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(restart, RETRY_MS);
+  setReconnect(() => {
+    clearTimeout(retryTimer);
+    restart();
+  });
+}
+
+function setReconnect(handler) {
+  const header = document.querySelector("egrix-header");
+  if (header)
+    header.onReconnect = handler;
+}
+
+// 푸터의 가동 시간 갱신 (스트림의 status 메시지)
+export function setUptime(sec) {
+  const footer = document.querySelector("egrix-footer");
+  if (footer)
+    footer.setUptime(sec);
 }
 
 /**
@@ -216,14 +238,4 @@ export function eventRow(ev, fresh, opened, withDate) {
   markRow(tr, ev.tag, fresh);
   makeExpandable(tr, ev.id, opened, () => eventDetail(ev));
   return tr;
-}
-
-// 로그인한 상태면 상단에 로그아웃 버튼 표시
-export async function setupSession() {
-  try {
-    const body = await getJson("/api/session");
-    document.getElementById("logout").hidden = body.data.user === null;
-  } catch (err) {
-    // 로그아웃 버튼 숨김 유지
-  }
 }
