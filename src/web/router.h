@@ -7,7 +7,7 @@
  *   GET /api/stream?since=N&filter=F: 이벤트, 연결 표, 상태의 실시간 수신 (SSE)
  *   GET /api/session: 현재 로그인 상태
  *   POST /api/login, /api/logout: 대시보드 로그인, 로그아웃 (web/auth)
- * 인증을 쓰면 /login.html, /api/login, /api/session 외에는 세션 쿠키 필요
+ * 인증을 쓰면 /login.html, /assets/, /api/login, /api/session 외에는 세션 필요
  * /api/ 응답 형식: 성공 {"status": true, "data": {...}},
  *   실패 {"status": false, "error": "Not Found"}
  * 비 API 경로의 오류는 텍스트 응답
