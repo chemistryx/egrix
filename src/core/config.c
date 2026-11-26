@@ -30,6 +30,7 @@ void config_defaults(struct eg_config *out)
     out->llm_threshold = EG_DEFAULT_LLM_THRESHOLD;
     snprintf(out->web_addr, sizeof(out->web_addr), "%s", EG_DEFAULT_WEB_ADDR);
     out->web_port = EG_DEFAULT_WEB_PORT;
+    snprintf(out->web_root, sizeof(out->web_root), "%s", EG_DEFAULT_WEB_ROOT);
     out->log_level = EG_LOG_INFO;
 }
 
@@ -53,6 +54,7 @@ int config_load(const char *path, struct eg_config *out)
     to_absolute(out->policy_file, sizeof(out->policy_file));
     to_absolute(out->log_file, sizeof(out->log_file));
     to_absolute(out->api_key_file, sizeof(out->api_key_file));
+    to_absolute(out->web_root, sizeof(out->web_root));
     return 0;
 }
 
@@ -98,6 +100,8 @@ static int apply_option(struct eg_config *out, const char *key,
         return parse_ipv4(value, out->web_addr, sizeof(out->web_addr));
     if (strcmp(key, "web_port") == 0)
         return parse_int(value, 1, 65535, &out->web_port);
+    if (strcmp(key, "web_root") == 0)
+        return copy_value(value, out->web_root, sizeof(out->web_root));
     if (strcmp(key, "log_level") == 0)
         return log_parse_level(value, &out->log_level);
     if (strcmp(key, "syslog") == 0)

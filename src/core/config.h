@@ -17,6 +17,7 @@
 #define EG_DEFAULT_LLM_THRESHOLD 0.8
 #define EG_DEFAULT_WEB_ADDR "127.0.0.1"
 #define EG_DEFAULT_WEB_PORT 7749
+#define EG_DEFAULT_WEB_ROOT "www"
 #define EG_DEFAULT_PID_FILE "/run/egrixd.pid"
 #define EG_ADDR_LEN 16 // IPv4 문자열 최대 길이 + 1
 
@@ -30,6 +31,7 @@ struct eg_config {
     double llm_threshold; // LLM block을 실제 차단으로 실행하는 최소 confidence
     char web_addr[EG_ADDR_LEN]; // 대시보드 수신 주소, 루프백 외에는 외부 노출
     int web_port; // 대시보드 포트, 사용 중이면 시작 실패
+    char web_root[PATH_MAX]; // 대시보드 화면 파일 디렉터리
     enum eg_log_level log_level;
     char log_file[PATH_MAX]; // 로그 파일 경로, 비어 있으면 파일 기록 없음
     int syslog; // syslog 기록 여부
