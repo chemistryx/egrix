@@ -1,5 +1,6 @@
 #include "web/router.h"
 #include "core/conn_state.h"
+#include "core/event_filter.h"
 #include "core/event_ring.h"
 #include "core/logger.h"
 #include "web/auth.h"
@@ -40,6 +41,8 @@ static const struct route *find_route(const char *path);
 static int is_api_path(const char *path);
 static int send_api_ok(int fd, json_object *data);
 static int send_api_error(int fd, int status, const char *allow);
+static int send_api_fail(int fd, int status, const char *message,
+                         const char *allow);
 static int send_error(int fd, const char *path, int status,
                       const char *allow);
 static int send_static(int fd, const struct eg_http_request *req);
@@ -196,10 +199,16 @@ static int send_api_ok(int fd, json_object *data)
 // {"status": false, "error": "Not Found"} 전송
 static int send_api_error(int fd, int status, const char *allow)
 {
+    return send_api_fail(fd, status, http_status_text(status), allow);
+}
+
+// {"status": false, "error": message} 응답, allow가 있으면 Allow 헤더 추가
+static int send_api_fail(int fd, int status, const char *message,
+                         const char *allow)
+{
     json_object *root = json_object_new_object();
     json_object_object_add(root, "status", json_object_new_boolean(0));
-    json_object_object_add(root, "error",
-                           json_object_new_string(http_status_text(status)));
+    json_object_object_add(root, "error", json_object_new_string(message));
 
     char extra[64];
     const char *extra_header = NULL;
@@ -277,9 +286,10 @@ static int handle_connections(int fd, const struct eg_http_request *req,
 }
 
 /**
- * GET /api/events?before=N&limit=M, 지나간 판정과 대응 기록을 최신 순으로 조회
- * before가 없으면 가장 최근부터, 더 오래된 기록은 받은 마지막 id를 before로 넘김
+ * GET /api/events, 지나간 판정과 대응 기록을 최신 순으로 조회
+ * before가 없으면 최신부터, 다음 페이지는 받은 마지막 id를 before로 지정
  * limit 기본 50, 최대 200 (넘으면 200으로 줄임)
+ * filter는 core/event_filter 식, 문법 오류는 400과 오류 위치 문구
  * data: {"last_id": 최신 id, "has_more": 더 오래된 기록 여부, "events": [...]}
  * 실시간 수신은 /api/events/stream?since=last_id로 이어 받음
  */
@@ -295,10 +305,19 @@ static int handle_events(int fd, const struct eg_http_request *req,
     if (limit > EG_EVENT_PAGE_MAX)
         limit = EG_EVENT_PAGE_MAX;
 
+    // 최대 길이보다 1자 큰 버퍼로 읽어 너무 긴 식 판별
+    char text[EG_FILTER_MAX_LEN + 2] = "";
+    http_query_get(req->query, "filter", text, sizeof(text));
+
+    struct eg_event_filter filter;
+    char err[EG_FILTER_ERR_LEN];
+    if (event_filter_parse(text, &filter, err, sizeof(err)) < 0)
+        return send_api_fail(fd, 400, err, NULL);
+
     uint64_t last_id;
     int has_more;
-    int n = event_ring_read_before(before, g_page, (int)limit, &last_id,
-                                   &has_more);
+    int n = event_ring_read_before(&filter, before, g_page, (int)limit,
+                                   &last_id, &has_more);
 
     json_object *list = json_object_new_array();
     for (int i = 0; i < n; i++)

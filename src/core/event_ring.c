@@ -1,4 +1,5 @@
 #include "core/event_ring.h"
+#include "core/event_match.h"
 
 #include <fcntl.h>
 #include <pthread.h>
@@ -83,8 +84,9 @@ int event_ring_read_since(uint64_t since, struct eg_event_record *out,
     return count;
 }
 
-int event_ring_read_before(uint64_t before, struct eg_event_record *out,
-                           int max, uint64_t *last_id, int *has_more)
+int event_ring_read_before(const struct eg_event_filter *f, uint64_t before,
+                           struct eg_event_record *out, int max,
+                           uint64_t *last_id, int *has_more)
 {
     pthread_mutex_lock(&g_lock);
 
@@ -93,12 +95,21 @@ int event_ring_read_before(uint64_t before, struct eg_event_record *out,
     if (before != 0 && before <= g_last_id)
         id = before - 1;
 
+    // max개를 채운 뒤 일치하는 이벤트가 하나 더 있으면 has_more 설정
     int count = 0;
-    for (; id >= oldest && count < max; id--)
-        out[count++] = g_ring[id % EG_EVENT_RING_SIZE];
+    *has_more = 0;
+    for (; id >= oldest; id--) {
+        const struct eg_event_record *r = &g_ring[id % EG_EVENT_RING_SIZE];
+        if (f != NULL && !event_match(f, r))
+            continue;
+        if (count == max) {
+            *has_more = 1;
+            break;
+        }
+        out[count++] = *r;
+    }
 
     *last_id = g_last_id;
-    *has_more = (id >= oldest);
     pthread_mutex_unlock(&g_lock);
     return count;
 }

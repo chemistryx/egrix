@@ -60,14 +60,17 @@ void event_ring_push(enum eg_log_level level, const char *tag,
 int event_ring_read_since(uint64_t since, struct eg_event_record *out,
                           int max);
 
+struct eg_event_filter;
+
 /**
- * id가 before보다 작은 이벤트를 최신 순으로 out에 최대 max개 복사
- * before가 0이면 가장 최근 이벤트부터
- * last_id에는 마지막으로 기록한 id, has_more에는 더 오래된 이벤트가 남았는지 저장
+ * id가 before보다 작고 f와 일치하는 이벤트를 최신 순으로 out에 최대 max개 복사
+ * before가 0이면 가장 최근부터, f가 NULL이면 모든 이벤트
+ * last_id에 마지막으로 기록한 id, has_more에 더 오래된 일치 이벤트 여부 저장
  * 반환값: 복사한 개수
  */
-int event_ring_read_before(uint64_t before, struct eg_event_record *out,
-                           int max, uint64_t *last_id, int *has_more);
+int event_ring_read_before(const struct eg_event_filter *f, uint64_t before,
+                           struct eg_event_record *out, int max,
+                           uint64_t *last_id, int *has_more);
 
 // 마지막으로 기록한 이벤트 id, 기록이 없으면 0
 uint64_t event_ring_last_id(void);
