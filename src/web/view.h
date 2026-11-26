@@ -12,13 +12,15 @@
 #include "core/event_ring.h"
 
 /**
- * 연결 항목: pid, process, user, exe, local, remote, 판정 필드, first_seen
+ * 연결 항목: pid, process, user, exe, cmdline, parent, cwd, local, remote,
+ *   판정 필드, first_seen
  * 판정 필드: verdict, source, confidence, category, signals, reason
  */
 json_object *view_conn(const struct eg_conn_entry *e);
 
 /**
- * 이벤트 기록: id, time, level, tag, pid, process, user, exe, remote, message
+ * 이벤트 기록: id, time, level, tag, pid, process, user, exe, cmdline, parent,
+ *   cwd, remote, message
  * 판정 이벤트면 판정 필드 추가
  */
 json_object *view_event(const struct eg_event_record *r);

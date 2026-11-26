@@ -5,6 +5,8 @@
 
 static void add_judgement_fields(json_object *obj,
                                  const struct eg_judgement *j);
+static void add_proc_fields(json_object *obj,
+                            const struct eg_proc_brief *proc);
 static json_object *iso_time(time_t t);
 
 
@@ -21,6 +23,7 @@ json_object *view_conn(const struct eg_conn_entry *e)
     json_object_object_add(obj, "process", json_object_new_string(e->comm));
     json_object_object_add(obj, "user", json_object_new_string(e->user));
     json_object_object_add(obj, "exe", json_object_new_string(e->exe));
+    add_proc_fields(obj, &e->proc);
     json_object_object_add(obj, "local", json_object_new_string(local));
     json_object_object_add(obj, "remote", json_object_new_string(remote));
     add_judgement_fields(obj, &e->judgement);
@@ -40,6 +43,7 @@ json_object *view_event(const struct eg_event_record *r)
     json_object_object_add(obj, "process", json_object_new_string(r->comm));
     json_object_object_add(obj, "user", json_object_new_string(r->user));
     json_object_object_add(obj, "exe", json_object_new_string(r->exe));
+    add_proc_fields(obj, &r->proc);
     json_object_object_add(obj, "remote", json_object_new_string(r->remote));
     json_object_object_add(obj, "message", json_object_new_string(r->message));
 
@@ -61,6 +65,15 @@ static void add_judgement_fields(json_object *obj,
                            json_object_new_string(j->category));
     json_object_object_add(obj, "signals", json_object_new_string(j->signals));
     json_object_object_add(obj, "reason", json_object_new_string(j->reason));
+}
+
+static void add_proc_fields(json_object *obj,
+                            const struct eg_proc_brief *proc)
+{
+    json_object_object_add(obj, "cmdline",
+                           json_object_new_string(proc->cmdline));
+    json_object_object_add(obj, "parent", json_object_new_string(proc->parent));
+    json_object_object_add(obj, "cwd", json_object_new_string(proc->cwd));
 }
 
 // ISO 8601 로컬 시각 문자열 "2026-11-24T21:30:00"
