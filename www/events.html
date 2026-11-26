@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>egrix - Events</title>
+<link rel="stylesheet" href="/assets/css/style.css">
+</head>
+<body>
+<header>
+  <h1>egrix</h1>
+  <nav>
+    <a href="/">Dashboard</a>
+    <a href="/events.html" class="active">Events</a>
+  </nav>
+  <div id="status" class="status">
+    <span class="dot"></span>
+    <span id="status-text">connecting</span>
+  </div>
+  <span id="uptime" class="status"></span>
+  <form id="logout" method="post" action="/api/logout" hidden>
+    <button type="submit">Sign out</button>
+  </form>
+</header>
+
+<main>
+  <section>
+    <form id="filter-form" class="filter-bar">
+      <input id="filter" class="mono" autocomplete="off" spellcheck="false"
+             placeholder="Filter, e.g. tag == BLOCK &amp;&amp; dport == 4444">
+      <button type="submit">Apply</button>
+    </form>
+    <div class="presets">
+      <button type="button"
+              data-filter="tag != ALLOW &amp;&amp; tag != PENDING">
+        Important
+      </button>
+      <button type="button" data-filter="tag == BLOCK || tag == ACTION">
+        Blocked
+      </button>
+      <button type="button" data-filter="tag == REVIEW">Review</button>
+      <button type="button" data-filter="tag == ERROR">Errors</button>
+      <button type="button" data-filter="">Clear</button>
+    </div>
+    <p id="filter-error" class="filter-error" hidden></p>
+    <details class="syntax">
+      <summary>Filter syntax</summary>
+      <dl>
+        <dt>Fields</dt>
+        <dd>
+          tag proc pid user exe cmd src dst sport dport category source conf msg
+        </dd>
+        <dt>Operators</dt>
+        <dd>
+          == != contains &lt; &lt;= &gt; &gt;=, &amp;&amp; || ! (and or not), ( )
+        </dd>
+        <dt>Examples</dt>
+        <dd>dst == 10.0.0.0/8 &amp;&amp; dport == 4444</dd>
+        <dd>proc contains curl and not user == root</dd>
+        <dd>conf &lt; 0.7 &amp;&amp; source == llm</dd>
+        <dd>curl (a bare word searches all text)</dd>
+      </dl>
+    </details>
+  </section>
+
+  <section>
+    <table>
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>Event</th>
+          <th>Process</th>
+          <th>Remote</th>
+          <th>Detail</th>
+        </tr>
+      </thead>
+      <tbody id="event-rows"></tbody>
+    </table>
+    <p id="event-empty" class="empty">Loading...</p>
+    <button id="more" class="more-button" type="button" hidden>
+      Load older
+    </button>
+  </section>
+</main>
+
+<script type="module" src="/assets/js/events.js"></script>
+</body>
+</html>

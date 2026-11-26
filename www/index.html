@@ -9,6 +9,10 @@
 <body>
 <header>
   <h1>egrix</h1>
+  <nav>
+    <a href="/" class="active">Dashboard</a>
+    <a href="/events.html">Events</a>
+  </nav>
   <div id="status" class="status">
     <span class="dot"></span>
     <span id="status-text">connecting</span>
@@ -64,11 +68,8 @@
 
   <section>
     <div class="section-head">
-      <h2>Events</h2>
-      <label class="filter">
-        <input id="important-only" type="checkbox">
-        Important only
-      </label>
+      <h2>Recent events</h2>
+      <a class="more" href="/events.html">View all</a>
     </div>
     <table>
       <thead>

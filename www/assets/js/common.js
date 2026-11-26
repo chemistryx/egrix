@@ -1,4 +1,6 @@
-// 화면 공통 함수 (API 요청, 표의 칸과 상세 행 생성)
+// 화면 공통 함수 (API 요청, 실시간 스트림, 상단 상태, 표의 칸과 상세 행 생성)
+
+export const RETRY_MS = 3000; // 스트림이 닫혔을 때 다시 연결하기까지 대기
 
 // 판정이나 이벤트 종류에 따른 행 배경 클래스, 강조가 필요 없으면 ""
 function severityClass(label) {
@@ -11,26 +13,12 @@ function severityClass(label) {
   return "";
 }
 
-// ALLOW, PENDING은 Important only 필터에서 숨기는 줄
-function isMinor(label) {
-  return label === "ALLOW" || label === "PENDING";
-}
-
 export function markRow(tr, label, fresh) {
   const sev = severityClass(label);
   if (sev)
     tr.classList.add(sev);
-  if (isMinor(label))
-    tr.classList.add("minor");
   if (fresh)
     tr.classList.add("fresh");
-}
-
-// 상세 행은 원래 줄과 같이 숨겨지도록 minor 표시를 이어받음
-export function attachDetail(tr, detail) {
-  if (tr.classList.contains("minor"))
-    detail.classList.add("minor");
-  tr.after(detail);
 }
 
 export function setText(id, value) {
@@ -48,6 +36,61 @@ export async function getJson(url) {
     throw new Error("unauthorized");
   }
   return res.json();
+}
+
+// 초 -> "2d 3h", "3h 12m", "12m" 형식 (status를 받을 때만 갱신하므로 분 단위)
+function formatUptime(sec) {
+  const d = Math.floor(sec / 86400);
+  const h = Math.floor(sec % 86400 / 3600);
+  const m = Math.floor(sec % 3600 / 60);
+
+  if (d > 0)
+    return `${d}d ${h}h`;
+  if (h > 0)
+    return `${h}h ${m}m`;
+  return `${m}m`;
+}
+
+// 데몬 응답 여부에 따라 상단 상태 표시 갱신
+export function setStatus(running, uptimeSec) {
+  const status = document.getElementById("status");
+  status.classList.toggle("ok", running);
+  status.classList.toggle("down", !running);
+  setText("status-text", running ? "running" : "disconnected");
+  setText("uptime", running ? `up ${formatUptime(uptimeSec)}` : "");
+}
+
+/**
+ * /api/stream 연결, handlers는 SSE 이벤트 이름별 처리 함수
+ * (data는 JSON 해석 후 전달)
+ * 잠시 끊기면 브라우저가 Last-Event-ID로 자동 재접속
+ * 재접속을 멈추면(로그인 만료 등) restart를 다시 호출
+ */
+export function connectStream(url, handlers, restart) {
+  const stream = new EventSource(url);
+  stream.onerror = () => onStreamError(stream, restart);
+  for (const [name, handle] of Object.entries(handlers)) {
+    stream.addEventListener(name, (msg) => handle(JSON.parse(msg.data)));
+  }
+  return stream;
+}
+
+/**
+ * 재접속 중이면 상단에 끊김 표시
+ * 브라우저가 재접속을 멈춘 경우 상태를 확인해
+ * 401이면 로그인 화면으로 이동(getJson), 그 외에는 restart로 처음부터 다시 연결
+ */
+async function onStreamError(stream, restart) {
+  setStatus(false, 0);
+  if (stream.readyState !== EventSource.CLOSED)
+    return;
+
+  try {
+    await getJson("/api/status");
+  } catch (err) {
+    // 데몬 응답 없음, 잠시 후 다시 연결
+  }
+  setTimeout(restart, RETRY_MS);
 }
 
 /**
@@ -115,16 +158,17 @@ export function makeExpandable(tr, key, opened, makeDetail) {
       return;
     }
     opened.add(key);
-    attachDetail(tr, makeDetail());
+    tr.after(makeDetail());
   });
 }
 
-export function eventDetail(ev) {
+function eventDetail(ev) {
   return detailRow([
     ["exe", ev.exe],
     ["cmdline", ev.cmdline],
     ["parent", ev.parent],
     ["cwd", ev.cwd],
+    ["local", ev.local],
     ["signals", ev.signals],
     ["reason", ev.reason],
     ["message", ev.message],
@@ -150,10 +194,19 @@ function eventSummary(ev) {
   return parts.join(" ");
 }
 
-export function eventRow(ev, fresh, opened) {
+/**
+ * 이벤트 한 줄 생성, fresh는 실시간으로 도착한 이벤트 (강조 표시)
+ * 시각은 "12:34:56", withDate면 "11-26 12:34:56"
+ */
+export function eventRow(ev, fresh, opened, withDate) {
+  // ev.time 형식: "2026-11-26T12:34:56"
+  let time = ev.time.slice(11);
+  if (withDate)
+    time = `${ev.time.slice(5, 10)} ${time}`;
+
   const tr = document.createElement("tr");
   tr.append(
-    cell(ev.time.slice(11)),
+    cell(time),
     badgeCell(ev.tag),
     cell(`${ev.process} (${ev.pid})`, ev.exe),
     cell(ev.remote),
