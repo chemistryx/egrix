@@ -10,13 +10,9 @@
 <egrix-header active="events"></egrix-header>
 
 <main>
-  <section>
-    <form id="filter-form" class="filter-bar">
-      <input id="filter" class="mono" autocomplete="off" spellcheck="false"
-             placeholder="Filter, e.g. tag == BLOCK &amp;&amp; dport == 4444">
-      <button type="submit">Apply</button>
-    </form>
-    <div class="presets">
+  <div class="toolbar">
+    <div class="chips" role="group" aria-label="Preset filters">
+      <button type="button" data-filter="">All</button>
       <button type="button"
               data-filter="tag != ALLOW &amp;&amp; tag != PENDING">
         Important
@@ -26,47 +22,55 @@
       </button>
       <button type="button" data-filter="tag == REVIEW">Review</button>
       <button type="button" data-filter="tag == ERROR">Errors</button>
-      <button type="button" data-filter="">Clear</button>
     </div>
-    <p id="filter-error" class="filter-error" hidden></p>
-    <details class="syntax">
-      <summary>Filter syntax</summary>
-      <dl>
-        <dt>Fields</dt>
-        <dd>
-          tag proc pid user exe cmd src dst sport dport category source conf msg
-        </dd>
-        <dt>Operators</dt>
-        <dd>
-          == != contains &lt; &lt;= &gt; &gt;=,
-          &amp;&amp; || ! (and or not), ( )
-        </dd>
-        <dt>Examples</dt>
-        <dd>dst == 10.0.0.0/8 &amp;&amp; dport == 4444</dd>
-        <dd>proc contains curl and not user == root</dd>
-        <dd>conf &lt; 0.7 &amp;&amp; source == llm</dd>
-        <dd>curl (a bare word searches all text)</dd>
-      </dl>
-    </details>
-  </section>
 
-  <section>
+    <form id="filter-form" class="filter-form">
+      <label id="filter-box" class="filter-input">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2" stroke-linecap="round"
+             aria-hidden="true"><path d="M4 5h16l-6 8v6l-4-2v-4z"></path></svg>
+        <input id="filter" class="mono" autocomplete="off" spellcheck="false"
+               aria-label="Filter expression"
+               placeholder="Filter, e.g. tag == BLOCK &amp;&amp; dport == 4444">
+      </label>
+      <button type="submit">Apply</button>
+      <button id="syntax-button" class="icon-button" type="button"
+              aria-label="Filter syntax" aria-expanded="false">?</button>
+      <div id="syntax" class="popover" hidden>
+        <dl>
+          <dt>Fields</dt>
+          <dd>tag proc pid user exe cmd src dst sport dport</dd>
+          <dd>category source conf msg</dd>
+          <dt>Operators</dt>
+          <dd>== != contains &lt; &lt;= &gt; &gt;=</dd>
+          <dd>&amp;&amp; || ! (and or not), ( )</dd>
+          <dt>Examples</dt>
+          <dd>dst == 10.0.0.0/8 &amp;&amp; dport == 4444</dd>
+          <dd>proc contains curl and not user == root</dd>
+          <dd>conf &lt; 0.7 &amp;&amp; source == llm</dd>
+          <dd>curl (a bare word searches all text)</dd>
+        </dl>
+      </div>
+    </form>
+  </div>
+  <p id="filter-error" class="filter-error" hidden></p>
+
+  <section class="table-card">
     <table>
       <thead>
         <tr>
           <th>Time</th>
           <th>Event</th>
           <th>Process</th>
-          <th>Remote</th>
-          <th>Detail</th>
+          <th>PID</th>
+          <th>Destination</th>
+          <th>Category</th>
+          <th>Message</th>
         </tr>
       </thead>
       <tbody id="event-rows"></tbody>
     </table>
-    <p id="event-empty" class="empty">Loading...</p>
-    <button id="more" class="more-button" type="button" hidden>
-      Load older
-    </button>
+    <p id="list-end" class="list-end">Loading...</p>
   </section>
 </main>
 <egrix-footer></egrix-footer>

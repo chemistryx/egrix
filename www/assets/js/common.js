@@ -194,7 +194,7 @@ function eventDetail(ev) {
     ["signals", ev.signals],
     ["reason", ev.reason],
     ["message", ev.message],
-  ], 5);
+  ], 7);
 }
 
 // "LLM 0.92", "LLM(cached) 0.92", "rule", 판정 대기 중이면 "-"
@@ -204,16 +204,6 @@ export function judgedBy(conn) {
   if (conn.source.startsWith("LLM"))
     return `${conn.source} ${conn.confidence.toFixed(2)}`;
   return conn.source;
-}
-
-// 판정 이벤트는 "LLM 0.92 c2" 형식, 그 외(ACTION, ERROR 등)는 메시지
-function eventSummary(ev) {
-  if (!ev.verdict)
-    return ev.message;
-  const parts = [judgedBy(ev)];
-  if (ev.category)
-    parts.push(ev.category);
-  return parts.join(" ");
 }
 
 /**
@@ -226,15 +216,24 @@ export function eventRow(ev, fresh, opened, withDate) {
   if (withDate)
     time = `${ev.time.slice(5, 10)} ${time}`;
 
+  // 판정 이벤트는 판정 이유, 그 외(PENDING, ACTION, ERROR)는 메시지
+  const message = ev.reason || ev.message;
+
   const tr = document.createElement("tr");
   tr.append(
     cell(time),
     badgeCell(ev.tag),
-    cell(`${ev.process} (${ev.pid})`, ev.exe),
+    cell(ev.process, ev.exe),
+    cell(ev.pid),
     cell(ev.remote),
-    cell(eventSummary(ev))
+    cell(ev.category || "-"),
+    cell(message, message)
   );
-  tr.cells[3].classList.add("mono");
+  tr.cells[0].className = "time";
+  tr.cells[2].className = "proc";
+  tr.cells[3].className = "mono muted";
+  tr.cells[4].className = "mono";
+  tr.cells[6].className = "msg";
   markRow(tr, ev.tag, fresh);
   makeExpandable(tr, ev.id, opened, () => eventDetail(ev));
   return tr;

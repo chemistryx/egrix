@@ -184,90 +184,151 @@ body.disconnected main {
   text-decoration: none;
 }
 
-/* 로그 페이지 필터 */
-.filter-bar {
+/* 표 위 도구 줄: 왼쪽 칩, 오른쪽 입력 (Events 페이지) */
+.toolbar {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
 }
 
-.filter-bar input {
-  flex: 1;
-  padding: 7px 10px;
+.chips {
+  display: flex;
+  background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 6px;
-  font-size: 13px;
-  outline: none;
+  overflow: hidden;
 }
 
-.filter-bar input.valid {
+.chips button {
+  padding: 5px 12px;
+  border: none;
+  background: var(--panel);
+  color: #3d444d;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.chips button + button {
+  border-left: 1px solid var(--border);
+}
+
+.chips button:hover {
+  background: var(--bg);
+}
+
+.chips button.active {
+  background: #f1f3f5;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.filter-form {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.filter-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 460px;
+  padding: 6px 10px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--muted);
+}
+
+.filter-input input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.filter-input.valid {
   border-color: var(--ok);
   background: #f1faf3;
 }
 
-.filter-bar input.invalid {
+.filter-input.invalid {
   border-color: var(--error);
   background: #fdf1f1;
 }
 
-.filter-bar button,
-.presets button,
-.more-button {
+.filter-form button {
   padding: 6px 14px;
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--panel);
   color: var(--text);
   font: inherit;
+  font-size: 13px;
   cursor: pointer;
 }
 
-.filter-bar button:hover,
-.presets button:hover,
-.more-button:hover {
+.filter-form button:hover {
   background: var(--bg);
 }
 
-.presets {
-  display: flex;
-  gap: 6px;
-  margin-top: 10px;
+.filter-form .icon-button {
+  width: 32px;
+  padding: 6px 0;
+  color: var(--muted);
+  font-weight: 700;
 }
 
-.presets button {
-  padding: 3px 10px;
-  color: var(--muted);
+.popover {
+  position: absolute;
+  top: 40px;
+  right: 0;
+  z-index: 10;
+  width: 400px;
+  padding: 12px 14px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(31, 35, 40, 0.10);
   font-size: 13px;
 }
 
+/* 이름 하나에 값 여러 줄도 값 칸에 정렬 */
+.popover dd {
+  grid-column: 2;
+}
+
 .filter-error {
-  margin: 8px 0 0;
+  margin: 0;
   color: var(--error);
   font-family: ui-monospace, Menlo, Consolas, monospace;
   font-size: 13px;
 }
 
-.syntax {
-  margin-top: 10px;
+/* 표만 담는 카드, 아래 문구는 무한 스크롤 감지 위치 */
+section.table-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.table-card th,
+.table-card td {
+  padding: 9px 16px;
+}
+
+.list-end {
+  min-height: 20px;
+  margin: 0;
+  padding: 12px;
   color: var(--muted);
   font-size: 13px;
-}
-
-.syntax summary {
-  cursor: pointer;
-}
-
-.syntax dl {
-  margin-top: 8px;
-}
-
-/* 이름 하나에 값 여러 줄(Examples)도 값 칸에 정렬 */
-.syntax dd {
-  grid-column: 2;
-}
-
-.more-button {
-  display: block;
-  margin: 12px auto 0;
+  text-align: center;
 }
 
 main {
@@ -355,39 +416,78 @@ tr:last-child td {
   font-family: ui-monospace, Menlo, Consolas, monospace;
 }
 
+/* 판정, 이벤트 종류 표시: 배경 없이 점과 굵은 글씨, PENDING만 회색 */
 .badge {
-  display: inline-block;
-  min-width: 64px;
-  padding: 1px 8px;
-  border-radius: 10px;
-  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 72px;
   font-size: 12px;
-  font-weight: 600;
-  text-align: center;
+  font-weight: 700;
+  color: #495057;
 }
 
-.v-block {
-  background: var(--block);
+.badge::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #6c757d;
+}
+
+.v-block,
+.v-action {
+  color: #c2255c;
 }
 
 .v-review {
-  background: var(--review);
-}
-
-.v-allow {
-  background: var(--allow);
-}
-
-.v-pending {
-  background: var(--pending);
-}
-
-.v-action {
-  background: var(--action);
+  color: #9a6310;
 }
 
 .v-error {
-  background: var(--error);
+  color: #b02525;
+}
+
+.v-allow {
+  color: #2b8a3e;
+}
+
+.v-allow::before {
+  background: #2b8a3e;
+}
+
+.v-block::before,
+.v-action::before {
+  background: #c2255c;
+}
+
+.v-review::before {
+  background: #9a6310;
+}
+
+.v-error::before {
+  background: #b02525;
+}
+
+/* 표 칸: 시각, 프로세스 이름, 흐린 글씨, 한 줄 말줄임 메시지 */
+td.time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+td.proc {
+  font-weight: 600;
+}
+
+td.muted {
+  color: var(--muted);
+}
+
+td.msg {
+  max-width: 440px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 tbody tr.row {
