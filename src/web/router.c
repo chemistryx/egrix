@@ -3,6 +3,7 @@
 #include "core/event_filter.h"
 #include "core/event_ring.h"
 #include "core/logger.h"
+#include "core/stats.h"
 #include "web/auth.h"
 #include "web/sse.h"
 #include "web/static.h"
@@ -62,6 +63,9 @@ static int handle_status(int fd, const struct eg_http_request *req,
                          struct eg_route_result *res);
 static int handle_connections(int fd, const struct eg_http_request *req,
                               struct eg_route_result *res);
+static int handle_stats(int fd, const struct eg_http_request *req,
+                        struct eg_route_result *res);
+static json_object *count_or_null(int value);
 static int handle_events(int fd, const struct eg_http_request *req,
                          struct eg_route_result *res);
 static int handle_stream(int fd, const struct eg_http_request *req,
@@ -70,6 +74,7 @@ static int handle_stream(int fd, const struct eg_http_request *req,
 static const struct route ROUTES[] = {
     { "GET", "/api/status", handle_status }, // 데몬 상태
     { "GET", "/api/connections", handle_connections }, // 현재 연결 표
+    { "GET", "/api/stats", handle_stats }, // 최근 60분 분 단위 통계
     { "GET", "/api/events", handle_events }, // 지나간 이벤트 기록
     { "GET", "/api/stream", handle_stream }, // 실시간 변경 수신 (SSE)
     { "GET", "/api/session", handle_session }, // 현재 로그인 상태
@@ -290,6 +295,38 @@ static int handle_connections(int fd, const struct eg_http_request *req,
 }
 
 /**
+ * GET /api/stats, 최근 60분의 분 단위 통계 (오래된 분부터, 마지막이 현재 분)
+ * data: {"minutes": [{"t": 분 시작 Unix 시각, "allow", "review", "block",
+ *   "conns", "pending"}, ...]}, 기록이 없는 분의 conns, pending은 null
+ */
+static int handle_stats(int fd, const struct eg_http_request *req,
+                        struct eg_route_result *res)
+{
+    (void)req;
+    (void)res;
+    struct eg_stats_minute minutes[EG_STATS_MINUTES];
+    stats_read(minutes);
+
+    json_object *list = json_object_new_array();
+    for (int i = 0; i < EG_STATS_MINUTES; i++) {
+        const struct eg_stats_minute *m = &minutes[i];
+        json_object *obj = json_object_new_object();
+        json_object_object_add(obj, "t", json_object_new_int64(m->start));
+        json_object_object_add(obj, "allow", json_object_new_int64(m->allow));
+        json_object_object_add(obj, "review",
+                               json_object_new_int64(m->review));
+        json_object_object_add(obj, "block", json_object_new_int64(m->block));
+        json_object_object_add(obj, "conns", count_or_null(m->conns));
+        json_object_object_add(obj, "pending", count_or_null(m->pending));
+        json_object_array_add(list, obj);
+    }
+
+    json_object *data = json_object_new_object();
+    json_object_object_add(data, "minutes", list);
+    return send_api_ok(fd, data);
+}
+
+/**
  * GET /api/events, 지나간 판정과 대응 기록을 최신 순으로 조회
  * before가 없으면 최신부터, 다음 페이지는 받은 마지막 id를 before로 지정
  * limit 기본 50, 최대 200 (넘으면 200으로 줄임)
@@ -422,4 +459,12 @@ static int handle_logout(int fd, const struct eg_http_request *req,
     return send_redirect(fd, 303, EG_LOGIN_PAGE,
                          EG_SESSION_COOKIE "=; Path=/; HttpOnly; "
                          "SameSite=Strict; Max-Age=0");
+}
+
+// 음수(기록 없음)면 JSON null
+static json_object *count_or_null(int value)
+{
+    if (value < 0)
+        return NULL;
+    return json_object_new_int(value);
 }

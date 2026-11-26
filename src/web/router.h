@@ -3,6 +3,7 @@
  *   GET /, 그 외 /api/ 밖의 경로: web_root의 대시보드 화면 파일 (web/static)
  *   GET /api/status: 데몬 가동 시간과 시작 이후 누적 판정 수
  *   GET /api/connections: 지금 열려 있는 아웃바운드 연결과 판정 (연결 표)
+ *   GET /api/stats: 최근 60분의 분 단위 판정 수, 연결 수 (수치 카드, 차트)
  *   GET /api/events?before=N&limit=M&filter=F: 지나간 판정, 대응 기록 조회
  *   GET /api/stream?since=N&filter=F: 이벤트, 연결 표, 상태의 실시간 수신 (SSE)
  *   GET /api/session: 현재 로그인 상태
