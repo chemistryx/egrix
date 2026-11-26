@@ -68,6 +68,20 @@
     background: var(--down);
   }
 
+  #logout {
+    margin-left: auto;
+  }
+
+  #logout button {
+    padding: 4px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--panel);
+    color: var(--muted);
+    font: inherit;
+    cursor: pointer;
+  }
+
   .filter {
     display: flex;
     align-items: center;
@@ -276,6 +290,9 @@
     <span id="status-text">connecting</span>
   </div>
   <span id="uptime" class="status"></span>
+  <form id="logout" method="post" action="/api/logout" hidden>
+    <button type="submit">Sign out</button>
+  </form>
 </header>
 
 <main>
@@ -423,10 +440,22 @@
       running ? `up ${formatUptime(uptimeSec)}` : "";
   }
 
+  /**
+   * API 응답 JSON 반환
+   * 401이면 세션이 없거나 만료된 것이므로 로그인 화면으로 이동
+   */
+  async function getJson(url) {
+    const res = await fetch(url);
+    if (res.status === 401) {
+      location.href = "/login.html";
+      throw new Error("unauthorized");
+    }
+    return res.json();
+  }
+
   async function refreshStatus() {
     try {
-      const res = await fetch("/api/status");
-      const body = await res.json();
+      const body = await getJson("/api/status");
       setStatus(body.status, body.data.uptime_sec);
       setText("count-block", body.data.counts.block);
       setText("count-review", body.data.counts.review);
@@ -587,8 +616,7 @@
   // 실패 시 이전 표 유지 (데몬 상태는 상단 표시가 담당)
   async function refreshConnections() {
     try {
-      const res = await fetch("/api/connections");
-      const body = await res.json();
+      const body = await getJson("/api/connections");
       if (body.status)
         renderConnections(body.data);
     } catch (err) {
@@ -635,8 +663,7 @@
 
   // 남아 있는 기록으로 타임라인을 채우고 마지막 id 반환
   async function loadEvents() {
-    const res = await fetch("/api/events");
-    const body = await res.json();
+    const body = await getJson("/api/events");
     if (!body.status)
       throw new Error(body.error);
 
@@ -680,7 +707,18 @@
     });
   }
 
+  // 로그인한 상태면 상단에 로그아웃 버튼 표시
+  async function setupSession() {
+    try {
+      const body = await getJson("/api/session");
+      document.getElementById("logout").hidden = body.data.user === null;
+    } catch (err) {
+      // 로그아웃 버튼 숨김 유지
+    }
+  }
+
   setupFilter();
+  setupSession();
   refreshStatus();
   setInterval(refreshStatus, STATUS_INTERVAL_MS);
   refreshConnections();
