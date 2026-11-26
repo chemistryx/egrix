@@ -27,7 +27,7 @@ void event_ring_push(enum eg_log_level level, const char *tag,
 {
     pthread_mutex_lock(&g_lock);
 
-    // id 1번은 칸 1, id 1024번은 칸 0 (가득 차면 가장 오래된 칸 재사용)
+    // id를 링 크기로 나눈 나머지 칸에 기록 (가득 차면 가장 오래된 칸 재사용)
     g_last_id++;
     struct eg_event_record *r = &g_ring[g_last_id % EG_EVENT_RING_SIZE];
     fill_record(r, level, tag, c, pi, judgement, message);
