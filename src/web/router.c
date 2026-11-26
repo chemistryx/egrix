@@ -160,17 +160,28 @@ static int send_error(int fd, const char *path, int status,
 }
 
 /**
- * GET /api/status, 데몬 가동 여부 확인 (대시보드 상단 상태, 연결 끊김 감지)
- * data: {"uptime_sec": N}
+ * GET /api/status, 데몬 가동 여부와 누적 판정 수
+ * 대시보드 상단 상태와 요약 수치에 사용
+ * data: {"uptime_sec": N, "counts": {"block", "review", "action", "error"}}
  */
 static int handle_status(int fd, const struct eg_http_request *req,
                          struct eg_route_result *res)
 {
     (void)req;
     (void)res;
+    struct eg_event_counts n;
+    event_ring_counts(&n);
+
+    json_object *counts = json_object_new_object();
+    json_object_object_add(counts, "block", json_object_new_int64(n.block));
+    json_object_object_add(counts, "review", json_object_new_int64(n.review));
+    json_object_object_add(counts, "action", json_object_new_int64(n.action));
+    json_object_object_add(counts, "error", json_object_new_int64(n.error));
+
     json_object *data = json_object_new_object();
     json_object_object_add(data, "uptime_sec",
                            json_object_new_int64(time(NULL) - g_started));
+    json_object_object_add(data, "counts", counts);
     return send_api_ok(fd, data);
 }
 
