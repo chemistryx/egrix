@@ -23,6 +23,7 @@
 #include "detect/policy.h"
 #include "llm/llm.h"
 #include "respond/responder.h"
+#include "web/auth.h"
 #include "web/web.h"
 
 #include <arpa/inet.h>
@@ -269,6 +270,10 @@ static int start_threads(void)
     sigaddset(&block, SIGHUP);
     pthread_sigmask(SIG_BLOCK, &block, &old);
 
+    // 비밀번호는 auth로 옮긴 뒤 설정 구조체에서 삭제
+    auth_init(g_config.web_user, g_config.web_password);
+    explicit_bzero(g_config.web_password, sizeof(g_config.web_password));
+
     int rc = engine_start(&g_config, g_dry_run, g_use_llm);
     if (rc == 0)
         rc = web_start(g_config.web_root);
@@ -282,6 +287,7 @@ static void shutdown_all(void)
     log_info("received %s, shutting down", signal_name(g_stop_signal));
 
     web_stop();
+    auth_cleanup();
     int resumed = engine_stop();
     if (resumed > 0)
         log_info("resumed %d held process(es)", resumed);
@@ -341,7 +347,7 @@ static void reload(void)
 /**
  * 대시보드 주소 한 줄 출력
  * 0.0.0.0이면 접속 가능한 인터페이스 주소를 함께 표시
- * 루프백이 아닌 주소는 인증 없이 노출되므로 경고 출력
+ * 인증 없이 루프백 외 주소로 열면 노출 경고
  */
 static void print_dashboard(void)
 {
@@ -354,7 +360,7 @@ static void print_dashboard(void)
         interface_urls(urls, sizeof(urls), port);
     log_info("dashboard listening on: %s", urls);
 
-    if (strncmp(addr, "127.", 4) != 0)
+    if (!auth_enabled() && strncmp(addr, "127.", 4) != 0)
         log_warn("dashboard on %s has no authentication, reachable from "
                  "the network", addr);
 }
