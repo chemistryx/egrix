@@ -17,6 +17,8 @@
     --review: #b7791f;
     --allow: #2f9e44;
     --pending: #1c7ed6;
+    --action: #7048e8;
+    --error: #c92a2a;
   }
 
   * {
@@ -141,6 +143,14 @@
   .v-pending {
     background: var(--pending);
   }
+
+  .v-action {
+    background: var(--action);
+  }
+
+  .v-error {
+    background: var(--error);
+  }
 </style>
 </head>
 <body>
@@ -175,13 +185,27 @@
 
   <section>
     <h2>Events</h2>
-    <p class="empty">Loading...</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>Event</th>
+          <th>Process</th>
+          <th>Remote</th>
+          <th>Detail</th>
+        </tr>
+      </thead>
+      <tbody id="event-rows"></tbody>
+    </table>
+    <p id="event-empty" class="empty">Loading...</p>
   </section>
 </main>
 
 <script>
   const STATUS_INTERVAL_MS = 5000;
   const CONN_INTERVAL_MS = 2000;
+  const EVENT_RETRY_MS = 3000;
+  const MAX_EVENTS = 200; // 화면에 남기는 최근 이벤트 수
 
   // 위험한 판정이 위로 오도록 정렬 순서
   const VERDICT_ORDER = { BLOCK: 0, REVIEW: 1, PENDING: 2, ALLOW: 3 };
@@ -234,10 +258,11 @@
     return td;
   }
 
-  function verdictCell(verdict) {
+  // 판정(BLOCK 등)이나 이벤트 종류(ACTION, ERROR 등)를 색 배지로 표시
+  function badgeCell(label) {
     const badge = document.createElement("span");
-    badge.className = `badge v-${verdict.toLowerCase()}`;
-    badge.textContent = verdict;
+    badge.className = `badge v-${label.toLowerCase()}`;
+    badge.textContent = label;
 
     const td = document.createElement("td");
     td.appendChild(badge);
@@ -270,7 +295,7 @@
     for (const conn of sortConnections(list)) {
       const tr = document.createElement("tr");
       tr.append(
-        verdictCell(conn.verdict),
+        badgeCell(conn.verdict),
         cell(`${conn.process} (${conn.pid})`, conn.exe),
         cell(conn.user),
         cell(conn.remote),
@@ -300,10 +325,72 @@
     }
   }
 
+  // 판정 이벤트는 "LLM 0.92 c2" 형식, 그 외(ACTION, ERROR 등)는 메시지
+  function eventDetail(ev) {
+    if (!ev.verdict)
+      return ev.message;
+    const parts = [judgedBy(ev)];
+    if (ev.category)
+      parts.push(ev.category);
+    return parts.join(" ");
+  }
+
+  function eventRow(ev) {
+    const tr = document.createElement("tr");
+    tr.append(
+      cell(ev.time.slice(11)),
+      badgeCell(ev.tag),
+      cell(`${ev.process} (${ev.pid})`, ev.exe),
+      cell(ev.remote),
+      cell(eventDetail(ev), ev.reason || ev.message)
+    );
+    tr.cells[3].classList.add("mono");
+    return tr;
+  }
+
+  // 최신 이벤트를 맨 위에 추가하고 MAX_EVENTS를 넘는 오래된 줄 삭제
+  function addEvent(ev) {
+    const rows = document.getElementById("event-rows");
+    rows.prepend(eventRow(ev));
+    while (rows.rows.length > MAX_EVENTS)
+      rows.deleteRow(-1);
+    document.getElementById("event-empty").textContent = "";
+  }
+
+  // 남아 있는 기록으로 타임라인을 채우고 마지막 id 반환
+  async function loadEvents() {
+    const res = await fetch("/api/events");
+    const body = await res.json();
+    if (!body.status)
+      throw new Error(body.error);
+
+    document.getElementById("event-rows").replaceChildren();
+    document.getElementById("event-empty").textContent =
+      body.data.events.length === 0 ? "No events yet." : "";
+    for (const ev of body.data.events)
+      addEvent(ev); // 오래된 순으로 와서 차례로 맨 위에 쌓음
+    return body.data.last_id;
+  }
+
+  /**
+   * 기록을 불러온 뒤 그 이후 이벤트를 SSE로 실시간 수신
+   * 연결이 끊기면 브라우저가 Last-Event-ID로 자동 재접속
+   */
+  async function startEvents() {
+    try {
+      const lastId = await loadEvents();
+      const stream = new EventSource(`/api/events/stream?since=${lastId}`);
+      stream.onmessage = (msg) => addEvent(JSON.parse(msg.data));
+    } catch (err) {
+      setTimeout(startEvents, EVENT_RETRY_MS);
+    }
+  }
+
   refreshStatus();
   setInterval(refreshStatus, STATUS_INTERVAL_MS);
   refreshConnections();
   setInterval(refreshConnections, CONN_INTERVAL_MS);
+  startEvents();
 </script>
 </body>
 </html>
