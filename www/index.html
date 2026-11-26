@@ -68,6 +68,30 @@
     background: var(--down);
   }
 
+  .filter {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  /* Important only: 타임라인의 ALLOW, PENDING 줄과 그 상세 숨김 */
+  #event-rows.important-only tr.minor {
+    display: none;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+
+  .section-head h2 {
+    margin: 0;
+  }
+
   main {
     display: grid;
     gap: 16px;
@@ -298,7 +322,13 @@
   </section>
 
   <section>
-    <h2>Events</h2>
+    <div class="section-head">
+      <h2>Events</h2>
+      <label class="filter">
+        <input id="important-only" type="checkbox">
+        Important only
+      </label>
+    </div>
     <table>
       <thead>
         <tr>
@@ -339,12 +369,26 @@
     return "";
   }
 
+  // ALLOW, PENDING은 Important only 필터에서 숨기는 줄
+  function isMinor(label) {
+    return label === "ALLOW" || label === "PENDING";
+  }
+
   function markRow(tr, label, fresh) {
     const sev = severityClass(label);
     if (sev)
       tr.classList.add(sev);
+    if (isMinor(label))
+      tr.classList.add("minor");
     if (fresh)
       tr.classList.add("fresh");
+  }
+
+  // 상세 행은 원래 줄과 같이 숨겨지도록 minor 표시를 이어받음
+  function attachDetail(tr, detail) {
+    if (tr.classList.contains("minor"))
+      detail.classList.add("minor");
+    tr.after(detail);
   }
 
   // 위험한 판정이 위로 오도록 정렬 순서
@@ -456,7 +500,7 @@
         return;
       }
       opened.add(key);
-      tr.after(makeDetail());
+      attachDetail(tr, makeDetail());
     });
   }
 
@@ -527,7 +571,7 @@
       markRow(tr, conn.verdict, seenConns !== null && !seenConns.has(key));
       makeExpandable(tr, key, openConns, () => connDetail(conn));
       if (openConns.has(key))
-        rows.appendChild(connDetail(conn));
+        attachDetail(tr, connDetail(conn));
     }
 
     seenConns = seen;
@@ -623,6 +667,20 @@
     }
   }
 
+  // 타임라인 필터, 선택을 브라우저에 저장해 새로고침 후에도 유지
+  function setupFilter() {
+    const box = document.getElementById("important-only");
+    const rows = document.getElementById("event-rows");
+    box.checked = localStorage.getItem("importantOnly") === "1";
+    rows.classList.toggle("important-only", box.checked);
+
+    box.addEventListener("change", () => {
+      rows.classList.toggle("important-only", box.checked);
+      localStorage.setItem("importantOnly", box.checked ? "1" : "0");
+    });
+  }
+
+  setupFilter();
   refreshStatus();
   setInterval(refreshStatus, STATUS_INTERVAL_MS);
   refreshConnections();
