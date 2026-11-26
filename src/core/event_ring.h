@@ -12,6 +12,7 @@
 #include <time.h>
 
 #include "core/logger.h"
+#include "core/proc_brief.h"
 #include "detect/detector.h"
 #include "scan/proc_info.h"
 #include "scan/tcp_table.h"
@@ -30,6 +31,7 @@ struct eg_event_record {
     char comm[EG_COMM_LEN];
     char user[EG_USER_LEN];
     char exe[EG_EVENT_EXE_LEN];
+    struct eg_proc_brief proc; // cmdline, 부모 체인, cwd
     char remote[EG_EVENT_ADDR_LEN];
     int has_judgement; // 판정 이벤트면 1, 그 외(PENDING, ACTION 등)는 message만
     struct eg_judgement judgement;

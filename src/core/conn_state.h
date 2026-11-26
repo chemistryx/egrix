@@ -9,6 +9,7 @@
 
 #include <time.h>
 
+#include "core/proc_brief.h"
 #include "detect/detector.h"
 #include "scan/proc_info.h"
 #include "scan/tcp_table.h"
@@ -22,6 +23,7 @@ struct eg_conn_entry {
     char comm[EG_COMM_LEN];
     char user[EG_USER_LEN];
     char exe[EG_CONN_EXE_LEN];
+    struct eg_proc_brief proc; // cmdline, 부모 체인, cwd
     struct eg_judgement judgement; // verdict PENDING이면 LLM 판정 대기
     time_t first_seen;
 };

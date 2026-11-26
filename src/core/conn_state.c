@@ -86,6 +86,7 @@ void conn_entry_fill(struct eg_conn_entry *e, const struct eg_conn *c,
     snprintf(e->comm, sizeof(e->comm), "%s", pi->comm);
     snprintf(e->user, sizeof(e->user), "%s", pi->user);
     snprintf(e->exe, sizeof(e->exe), "%.*s", EG_CONN_EXE_LEN - 1, pi->exe);
+    proc_brief_fill(pi, &e->proc);
     e->judgement = *j;
     e->first_seen = first_seen;
 }
