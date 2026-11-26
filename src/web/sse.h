@@ -18,6 +18,7 @@
  * 스트림 시작 id 결정, 헤더나 쿼리 값이 숫자가 아니면 -1
  * 우선순위: Last-Event-ID 헤더(브라우저 자동 재접속) > since 쿼리 >
  *   현재 마지막 id (이후 새 이벤트만)
+ * 현재 마지막 id보다 큰 값은 데몬 재시작 전의 id로 보고 0으로 처리
  */
 int sse_resolve_since(const struct eg_http_request *req, uint64_t *since);
 

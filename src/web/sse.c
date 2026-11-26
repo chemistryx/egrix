@@ -7,11 +7,21 @@
 
 int sse_resolve_since(const struct eg_http_request *req, uint64_t *since)
 {
-    *since = event_ring_last_id();
+    uint64_t last = event_ring_last_id();
+    *since = last;
 
+    int rc;
     if (req->last_event_id[0] != '\0')
-        return http_parse_u64(req->last_event_id, since);
-    return http_query_u64(req->query, "since", since);
+        rc = http_parse_u64(req->last_event_id, since);
+    else
+        rc = http_query_u64(req->query, "since", since);
+    if (rc < 0)
+        return -1;
+
+    // 마지막 id보다 크면 데몬 재시작 전의 id이므로 남아 있는 처음부터 전송
+    if (*since > last)
+        *since = 0;
+    return 0;
 }
 
 int sse_send_headers(int fd)
