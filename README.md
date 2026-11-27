@@ -94,6 +94,10 @@ OpenAI API 키를 파일로 저장하고, 해당 경로를 `conf/egrixd.conf`의
 
 키를 읽을 수 없으면 LLM 판정 없이 실행됩니다. (규칙 기반 탐지만 동작)
 
+### 대시보드 계정
+
+`conf/egrixd.conf`의 `web_user`, `web_password`에 대시보드 로그인 계정을 지정합니다. 계정이 없으면 실행되지 않습니다.
+
 ## 실행
 
 ```sh
@@ -120,7 +124,7 @@ $ sudo kill $(cat /run/egrixd.pid)
 
 ## 대시보드
 
-데몬이 실행되면 `http://127.0.0.1:7749`에서 대시보드를 열 수 있습니다.
+egrix를 실행하면 `http://127.0.0.1:7749`에서 대시보드를 열 수 있습니다.
 
 | 화면 | 내용 |
 |---|---|
@@ -128,9 +132,7 @@ $ sudo kill $(cat /run/egrixd.pid)
 | Connections | 열린 연결 전체, 판정별 필터와 검색 |
 | Events | 판정과 대응 기록, 필터 식으로 검색 |
 
-대시보드 로그인을 설정하면 REVIEW 연결을 Dashboard의 Needs attention이나 Connections의 상세 행에서 허용하거나 차단할 수 있습니다. 결정 전까지 해당 프로세스는 일시정지되고, 정해진 시간 안에 결정이 없으면 `conf/egrixd.conf`의 `review_default` 판정이 적용됩니다.
-
-`conf/egrixd.conf`의 `web_user`, `web_password`로 대시보드 로그인을 설정할 수 있습니다.
+REVIEW 연결은 Dashboard의 Needs attention이나 Connections의 상세 행에서 허용하거나 차단할 수 있습니다. 결정 전까지 해당 프로세스는 일시정지되고, 정해진 시간 안에 결정이 없으면 `conf/egrixd.conf`의 `review_default` 판정이 적용됩니다.
 
 ## 설정
 

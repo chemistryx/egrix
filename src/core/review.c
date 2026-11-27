@@ -18,7 +18,7 @@ struct held_entry {
 
 static const struct eg_config *g_cfg;
 static int g_dry_run;
-static int g_hold; // hold가 no가 아니고 로그인이 있을 때만 1
+static int g_hold;
 
 // 워커, 스캔, 웹 스레드가 함께 사용 (g_lock)
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -36,11 +36,11 @@ static void resolve_key(const struct eg_cache_key *key, enum eg_verdict v,
 static void decide_by_timeout(const struct held_entry *h);
 
 
-void review_init(const struct eg_config *cfg, int dry_run, int auth)
+void review_init(const struct eg_config *cfg, int dry_run)
 {
     g_cfg = cfg;
     g_dry_run = dry_run;
-    g_hold = cfg->hold != EG_HOLD_NO && auth;
+    g_hold = cfg->hold != EG_HOLD_NO;
 }
 
 enum eg_review_result review_decide(unsigned long inode, int allow,

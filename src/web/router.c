@@ -102,7 +102,7 @@ void router_dispatch(int fd, const struct eg_http_request *req,
     res->since = 0;
     res->filter.root = -1;
 
-    if (auth_enabled() && !is_public_path(req->path) && !has_session(req)) {
+    if (!is_public_path(req->path) && !has_session(req)) {
         res->status = deny(fd, req->path);
         return;
     }
@@ -405,7 +405,7 @@ static int handle_stream(int fd, const struct eg_http_request *req,
 
 /**
  * GET /api/session, 현재 요청의 로그인 상태 (로그인 없이 접근 가능)
- * data: {"user": 로그인한 아이디, 로그인하지 않았거나 인증을 쓰지 않으면 null}
+ * data: {"user": 로그인한 아이디, 로그인하지 않았으면 null}
  */
 static int handle_session(int fd, const struct eg_http_request *req,
                           struct eg_route_result *res)
@@ -413,7 +413,7 @@ static int handle_session(int fd, const struct eg_http_request *req,
     (void)res;
     json_object *data = json_object_new_object();
     json_object *user = NULL;
-    if (auth_enabled() && has_session(req))
+    if (has_session(req))
         user = json_object_new_string(auth_user());
     json_object_object_add(data, "user", user);
     return send_api_ok(fd, data);
@@ -427,9 +427,6 @@ static int handle_login(int fd, const struct eg_http_request *req,
                         struct eg_route_result *res)
 {
     (void)res;
-    if (!auth_enabled())
-        return send_redirect(fd, 303, "/", NULL);
-
     char user[EG_AUTH_FIELD_LEN] = "";
     char password[EG_AUTH_FIELD_LEN] = "";
     http_query_get(req->body, "user", user, sizeof(user));
@@ -479,16 +476,11 @@ static json_object *count_or_null(int value)
 /**
  * POST /api/review, 폼(id=연결 id, action=allow|block)으로 REVIEW 연결 결정
  * 성공 {"status": true, "data": {}}, 닫힌 연결 404, REVIEW가 아니면 409
- * 로그인을 켠 경우에만 허용 (인증이 없으면 로컬 프로세스가 자기 연결 허용 가능)
  */
 static int handle_review(int fd, const struct eg_http_request *req,
                          struct eg_route_result *res)
 {
     (void)res;
-    if (!auth_enabled())
-        return send_api_fail(fd, 403, "dashboard login required to review",
-                             NULL);
-
     uint64_t id = 0;
     char action[8] = "";
     if (http_query_u64(req->body, "id", &id) < 0 || id == 0)

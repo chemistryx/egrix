@@ -184,6 +184,10 @@ static int load_settings(const char *config_path)
         log_error("%s: %s", config_path, strerror(errno));
         return -1;
     }
+    if (g_config.web_user[0] == '\0' || g_config.web_password[0] == '\0') {
+        log_error("%s: web_user and web_password are required", config_path);
+        return -1;
+    }
 
     if (policy_load(g_config.policy_file, &g_policy) < 0) {
         log_error("%s: %s", g_config.policy_file, strerror(errno));
@@ -288,10 +292,7 @@ static int start_threads(void)
     auth_init(g_config.web_user, g_config.web_password);
     explicit_bzero(g_config.web_password, sizeof(g_config.web_password));
 
-    review_init(&g_config, g_dry_run, auth_enabled());
-    if (g_config.hold != EG_HOLD_NO && !auth_enabled())
-        log_warn("hold needs dashboard login (web_user, web_password), "
-                 "REVIEW connections not held");
+    review_init(&g_config, g_dry_run);
 
     int rc = engine_start(&g_config, g_dry_run, g_use_llm);
     if (rc == 0)
@@ -366,7 +367,6 @@ static void reload(void)
 /**
  * 대시보드 주소 한 줄 출력
  * 0.0.0.0이면 접속 가능한 인터페이스 주소를 함께 표시
- * 인증 없이 루프백 외 주소로 열면 노출 경고
  */
 static void print_dashboard(void)
 {
@@ -378,10 +378,6 @@ static void print_dashboard(void)
     if (strcmp(addr, "0.0.0.0") == 0)
         interface_urls(urls, sizeof(urls), port);
     log_info("dashboard listening on: %s", urls);
-
-    if (!auth_enabled() && strncmp(addr, "127.", 4) != 0)
-        log_warn("dashboard on %s has no authentication, reachable from "
-                 "the network", addr);
 }
 
 /**

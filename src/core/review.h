@@ -25,11 +25,8 @@ enum eg_review_result {
     EG_REVIEW_QUEUE_FULL,
 };
 
-/**
- * 설정 기록, 스레드 시작 전 1회 호출
- * 로그인이 없으면(auth 0) 결정할 수 없으므로 보류하지 않음
- */
-void review_init(const struct eg_config *cfg, int dry_run, int auth);
+// 설정 기록, 스레드 시작 전 1회 호출
+void review_init(const struct eg_config *cfg, int dry_run);
 
 /**
  * inode 연결의 REVIEW 판정을 allow(1)면 ALLOW, 0이면 BLOCK으로 결정

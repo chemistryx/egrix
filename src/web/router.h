@@ -7,9 +7,9 @@
  *   GET /api/events?before=N&limit=M&filter=F: 지나간 판정, 대응 기록 조회
  *   GET /api/stream?since=N&filter=F: 이벤트, 연결 표, 상태의 실시간 수신 (SSE)
  *   GET /api/session: 현재 로그인 상태
- *   POST /api/review: REVIEW 연결의 허용, 차단 결정 (core/review, 로그인 필요)
+ *   POST /api/review: REVIEW 연결의 허용, 차단 결정 (core/review)
  *   POST /api/login, /api/logout: 대시보드 로그인, 로그아웃 (web/auth)
- * 인증을 쓰면 /login, /assets/, /api/login, /api/session 외에는 세션 필요
+ * /login, /assets/, /api/login, /api/session 외에는 로그인 세션 필요
  * /api/ 응답 형식: 성공 {"status": true, "data": {...}},
  *   실패 {"status": false, "error": "Not Found"}
  * 비 API 경로의 오류는 텍스트 응답

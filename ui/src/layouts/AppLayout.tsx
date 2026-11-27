@@ -41,7 +41,6 @@ export function AppLayout() {
   );
 }
 
-// 로그인을 켠 경우에만 계정 메뉴 표시
 function Account() {
   const [user, setUser] = useState<string | null>(null);
   const menu = usePopover<HTMLDivElement>();
@@ -53,7 +52,7 @@ function Account() {
   }, []);
 
   if (user === null)
-    return null;
+    return null; // 세션 확인 전
   return (
     <div className="account" ref={menu.ref}>
       <Button variant="ghost" className="account-button" aria-haspopup="true"

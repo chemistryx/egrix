@@ -16,7 +16,6 @@ struct session {
 
 static char g_user[EG_AUTH_FIELD_LEN];
 static char g_password[EG_AUTH_FIELD_LEN];
-static int g_enabled;
 static struct session g_sessions[EG_AUTH_MAX_SESSIONS];
 static int g_fails; // 연속 실패 수
 static long g_locked_until; // 단조 시계 초, 이 시각까지 로그인 거부
@@ -34,12 +33,6 @@ void auth_init(const char *user, const char *password)
 {
     copy_padded(g_user, user);
     copy_padded(g_password, password);
-    g_enabled = (user[0] != '\0' && password[0] != '\0');
-}
-
-int auth_enabled(void)
-{
-    return g_enabled;
 }
 
 const char *auth_user(void)
@@ -49,8 +42,8 @@ const char *auth_user(void)
 
 int auth_check(const char *user, const char *password)
 {
-    if (!g_enabled)
-        return 0;
+    if (g_user[0] == '\0')
+        return 0; // 정리 후에는 빈 계정과 일치하지 않도록 거부
 
     int user_ok = equal_const_time(g_user, user);
     int password_ok = equal_const_time(g_password, password);
@@ -107,7 +100,6 @@ void auth_cleanup(void)
     explicit_bzero(g_user, sizeof(g_user));
     explicit_bzero(g_password, sizeof(g_password));
     explicit_bzero(g_sessions, sizeof(g_sessions));
-    g_enabled = 0;
 }
 
 

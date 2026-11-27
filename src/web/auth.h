@@ -19,13 +19,10 @@ enum eg_login_result {
     EG_LOGIN_LOCKED, // 연속 실패로 잠김
 };
 
-// 계정 복사, 둘 중 하나라도 비어 있으면 인증 사용 안 함
+// 계정 복사, 둘 다 비어 있지 않아야 함 (설정 로드 시 확인)
 void auth_init(const char *user, const char *password);
 
-// 인증 사용 중이면 1
-int auth_enabled(void);
-
-// 설정한 로그인 아이디, 인증을 쓰지 않으면 ""
+// 설정한 로그인 아이디
 const char *auth_user(void);
 
 // 아이디와 비밀번호가 모두 맞으면 1, 하나라도 틀리면 0

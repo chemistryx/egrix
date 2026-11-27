@@ -44,7 +44,7 @@ struct eg_config {
     char web_addr[EG_ADDR_LEN]; // 대시보드 수신 주소, 루프백 외에는 외부 노출
     int web_port; // 대시보드 포트, 사용 중이면 시작 실패
     char web_root[PATH_MAX]; // 대시보드 화면 파일 디렉터리
-    char web_user[EG_WEB_USER_LEN]; // 로그인 계정, 비어 있으면 인증 없음
+    char web_user[EG_WEB_USER_LEN]; // 대시보드 로그인 계정 (필수)
     char web_password[EG_WEB_PASSWORD_LEN];
     enum eg_log_level log_level;
     char log_file[PATH_MAX]; // 로그 파일 경로, 비어 있으면 파일 기록 없음
