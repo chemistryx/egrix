@@ -2,31 +2,15 @@
 
 import { el, getJson, setupPopover } from "./common.js";
 
-const SVG_NS = "http://www.w3.org/2000/svg";
-
 const TABS = [
   ["dashboard", "Dashboard", "/"],
   ["connections", "Connections", "/connections.html"],
   ["events", "Events", "/events.html"],
 ];
 
-// 선 아이콘, paths는 SVG path d 목록
-function icon(paths, size) {
-  const svg = document.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("width", size);
-  svg.setAttribute("height", size);
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("fill", "none");
-  svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", "2");
-  svg.setAttribute("stroke-linecap", "round");
-  svg.setAttribute("aria-hidden", "true");
-  for (const d of paths) {
-    const path = document.createElementNS(SVG_NS, "path");
-    path.setAttribute("d", d);
-    svg.appendChild(path);
-  }
-  return svg;
+// assets/icons의 아이콘 (CSS .icon-이름, 색은 글자색을 따름)
+function icon(name) {
+  return el("span", { class: `icon icon-${name}`, "aria-hidden": "true" });
 }
 
 /**
@@ -62,7 +46,7 @@ class EgrixHeader extends HTMLElement {
     const button = el("button", {
       type: "button", class: "account-button", "aria-haspopup": "true",
       "aria-expanded": "false",
-    }, this.user, icon(["M6 9l6 6 6-6"], 14));
+    }, this.user, icon("chevron-down"));
 
     const signOut = el("form", { method: "post", action: "/api/logout" },
                        el("button", { type: "submit" }, "Sign out"));
@@ -82,7 +66,7 @@ class EgrixHeader extends HTMLElement {
         this.onReconnect();
     });
     return el("div", { class: "banner", role: "alert", hidden: "" },
-              icon(["M12 3l10 18H2z", "M12 10v5", "M12 18h.01"], 18),
+              icon("alert"),
               "Connection lost. Reconnecting...", reconnect);
   }
 

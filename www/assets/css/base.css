@@ -71,6 +71,35 @@ main {
   color: var(--muted);
 }
 
+/* assets/icons의 SVG를 마스크로 써서 글자색(currentColor)으로 칠함 */
+.icon {
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background-color: currentColor;
+  -webkit-mask: var(--icon) center / contain no-repeat;
+  mask: var(--icon) center / contain no-repeat;
+}
+
+.icon-chevron-down {
+  --icon: url("/assets/icons/chevron-down.svg");
+}
+
+.icon-alert {
+  --icon: url("/assets/icons/alert.svg");
+  width: 18px;
+  height: 18px;
+}
+
+.icon-filter {
+  --icon: url("/assets/icons/filter.svg");
+}
+
+.icon-search {
+  --icon: url("/assets/icons/search.svg");
+}
+
 /* 공통 헤더 (assets/js/layout.js의 egrix-header) */
 .topbar {
   position: relative;
