@@ -120,8 +120,11 @@ static void print_detail(enum eg_log_level level, const struct eg_conn *c,
     print_field("cmdline", cmdline);
     print_chain_field(pi);
     print_field("cwd", pi->cwd[0] ? pi->cwd : "?");
-    if (j->signals[0] != '\0')
-        print_field("signals", j->signals);
+    if (j->signal_count > 0) {
+        char signals[EG_MAX_SIGNALS * (EG_SIGNAL_LEN + 2)];
+        judgement_join_signals(j, signals, sizeof(signals));
+        print_field("signals", signals);
+    }
     print_field("reason", j->reason);
     log_unlock();
 }

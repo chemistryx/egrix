@@ -17,8 +17,6 @@
 #define EG_API_KEY_LEN 256
 #define EG_LLM_MODEL "gpt-6-luna"
 
-#define EG_MAX_INDICATORS 5 // 로그에 표시할 판단 근거 최대 개수
-
 /**
  * API 키 파일 로드와 curl 전역 초기화, 스레드 생성 전 1회 호출
  * 키 파일에 그룹/기타 사용자 권한이 있으면 경고

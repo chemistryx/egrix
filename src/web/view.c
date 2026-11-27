@@ -71,7 +71,10 @@ static void add_judgement_fields(json_object *obj,
                            json_object_new_double(j->confidence));
     json_object_object_add(obj, "category",
                            json_object_new_string(j->category));
-    json_object_object_add(obj, "signals", json_object_new_string(j->signals));
+    json_object *signals = json_object_new_array();
+    for (int i = 0; i < j->signal_count; i++)
+        json_object_array_add(signals, json_object_new_string(j->signals[i]));
+    json_object_object_add(obj, "signals", signals);
     json_object_object_add(obj, "reason", json_object_new_string(j->reason));
 }
 

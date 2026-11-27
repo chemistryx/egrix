@@ -15,7 +15,8 @@
 #define EG_REASON_LEN 256
 #define EG_SOURCE_LEN 16
 #define EG_CATEGORY_LEN 32
-#define EG_SIGNALS_LEN 256
+#define EG_MAX_SIGNALS 5 // 판단 근거 최대 개수
+#define EG_SIGNAL_LEN 80 // 판단 근거 하나의 최대 길이
 
 enum eg_verdict {
     EG_VERDICT_ALLOW,
@@ -34,7 +35,8 @@ struct eg_judgement {
     double confidence;
     int downgraded; // LLM block이 임계값 미만이라 REVIEW로 강등되면 1
     char category[EG_CATEGORY_LEN]; // reverse_shell, c2, dropper 등
-    char signals[EG_SIGNALS_LEN]; // 판단 근거, ", " 구분
+    char signals[EG_MAX_SIGNALS][EG_SIGNAL_LEN]; // 판단 근거 (짧은 구절)
+    int signal_count;
     char reason[EG_REASON_LEN];
 };
 
@@ -58,5 +60,15 @@ enum eg_verdict detect_policy(const struct eg_policy *p,
 int is_loopback_dst(const struct eg_conn *c);
 
 const char *eg_verdict_str(enum eg_verdict v);
+
+/**
+ * 판단 근거 하나 추가
+ * EG_MAX_SIGNALS개를 넘으면 무시, EG_SIGNAL_LEN보다 길면 잘림
+ */
+void judgement_add_signal(struct eg_judgement *j, const char *signal);
+
+// 판단 근거를 ", "로 이어 out에 저장 (로그 출력, 단어 검색용)
+void judgement_join_signals(const struct eg_judgement *j, char *out,
+                            size_t size);
 
 #endif // EGRIX_DETECTOR_H

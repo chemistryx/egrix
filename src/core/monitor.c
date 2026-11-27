@@ -141,8 +141,8 @@ static void block_reverse_shell(const struct eg_conn *c, pid_t shell_pid)
                   "Interactive shell I/O is redirected to a remote host.");
     j.confidence = 1.0;
     snprintf(j.category, sizeof(j.category), "reverse_shell");
-    snprintf(j.signals, sizeof(j.signals),
-             "shell process, stdin/stdout bound to this TCP connection");
+    judgement_add_signal(&j, "shell process");
+    judgement_add_signal(&j, "stdin/stdout bound to this TCP connection");
 
     const struct eg_conn_entry *prev = conn_state_prev(c->inode);
     record(c, &pi, &j, prev ? prev->first_seen : time(NULL));

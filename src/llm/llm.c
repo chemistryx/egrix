@@ -74,7 +74,7 @@ static const char *extract_text_responses(json_object *root);
 static const char *find_output_text(json_object *content);
 static int parse_verdict(const char *text, struct eg_judgement *out);
 static int verdict_from_word(const char *word, enum eg_verdict *out);
-static void join_indicators(json_object *arr, char *out, size_t size);
+static void add_indicators(json_object *arr, struct eg_judgement *out);
 
 
 int llm_init(const char *key_path)
@@ -457,7 +457,7 @@ static int parse_verdict(const char *text, struct eg_judgement *out)
 
     snprintf(out->category, sizeof(out->category), "%s",
              json_object_get_string(category));
-    join_indicators(indicators, out->signals, sizeof(out->signals));
+    add_indicators(indicators, out);
     snprintf(out->reason, sizeof(out->reason), "%s",
              json_object_get_string(reason));
 
@@ -478,22 +478,18 @@ static int verdict_from_word(const char *word, enum eg_verdict *out)
     return 0;
 }
 
-// 문자열 배열을 ", "로 연결, 최대 EG_MAX_INDICATORS개
-static void join_indicators(json_object *arr, char *out, size_t size)
+// 모델이 준 indicators 배열을 판단 근거로 저장, 최대 EG_MAX_SIGNALS개
+static void add_indicators(json_object *arr, struct eg_judgement *out)
 {
-    out[0] = '\0';
     if (!json_object_is_type(arr, json_type_array))
         return;
 
     size_t n = json_object_array_length(arr);
-    if (n > EG_MAX_INDICATORS)
-        n = EG_MAX_INDICATORS;
-
     for (size_t i = 0; i < n; i++) {
         const char *item =
             json_object_get_string(json_object_array_get_idx(arr, i));
-        size_t used = strlen(out);
-        snprintf(out + used, size - used, "%s%s", (i > 0) ? ", " : "", item);
+        if (item != NULL && item[0] != '\0')
+            judgement_add_signal(out, item);
     }
 }
 

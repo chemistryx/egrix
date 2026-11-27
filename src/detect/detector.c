@@ -1,6 +1,8 @@
 #include "detect/detector.h"
 
 #include <arpa/inet.h>
+#include <stdio.h>
+#include <string.h>
 
 
 pid_t detect_reverse_shell(const struct eg_inode_map *map,
@@ -61,4 +63,26 @@ const char *eg_verdict_str(enum eg_verdict v)
         return "PENDING";
     }
     return "?";
+}
+
+void judgement_add_signal(struct eg_judgement *j, const char *signal)
+{
+    if (j->signal_count >= EG_MAX_SIGNALS)
+        return;
+    snprintf(j->signals[j->signal_count], EG_SIGNAL_LEN, "%s", signal);
+    j->signal_count++;
+}
+
+void judgement_join_signals(const struct eg_judgement *j, char *out,
+                            size_t size)
+{
+    size_t used = 0;
+    out[0] = '\0';
+    for (int i = 0; i < j->signal_count && used < size; i++) {
+        int n = snprintf(out + used, size - used, "%s%s",
+                         (i > 0) ? ", " : "", j->signals[i]);
+        if (n < 0)
+            break;
+        used += (size_t)n;
+    }
 }

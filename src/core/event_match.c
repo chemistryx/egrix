@@ -155,11 +155,13 @@ static int match_anywhere(const struct eg_event_record *r, const char *want)
     const struct eg_conn *c = &r->conn;
     eg_fmt_endpoint(c->family, &c->laddr, c->lport, local, sizeof(local));
     eg_fmt_endpoint(c->family, &c->raddr, c->rport, remote, sizeof(remote));
+    char signals[EG_MAX_SIGNALS * (EG_SIGNAL_LEN + 2)];
+    judgement_join_signals(&r->judgement, signals, sizeof(signals));
 
     const char *values[] = {
         r->tag, r->comm, r->user, r->exe, r->proc.cmdline, r->proc.parent,
         local, remote, r->message, r->judgement.category,
-        r->judgement.signals, r->judgement.reason,
+        signals, r->judgement.reason,
     };
     for (size_t i = 0; i < sizeof(values) / sizeof(values[0]); i++) {
         if (strcasestr(values[i], want) != NULL)
