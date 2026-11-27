@@ -210,11 +210,11 @@ function niceCeil(n) {
 /**
  * 최댓값과 절반 위치의 가로 기준선, 왼쪽에 눈금 숫자
  * 절반 값이 정수가 아니면(최댓값 1, 5 등) 절반 선은 생략
- * 60분 동안 이벤트가 없으면 가운데에 안내 문구
+ * 60분 동안 이벤트가 없으면 기준선 없이 가운데에 안내 문구만
  */
 function drawGrid(grid, max, empty) {
-  const values = [max];
-  if (Number.isInteger(max / 2))
+  const values = empty ? [] : [max];
+  if (!empty && Number.isInteger(max / 2))
     values.push(max / 2);
 
   const lines = values.map((value) => {
