@@ -91,6 +91,8 @@ static const char *content_type(const char *path)
         return "image/png";
     if (strcmp(dot, ".ico") == 0)
         return "image/x-icon";
+    if (strcmp(dot, ".woff2") == 0)
+        return "font/woff2";
     return "application/octet-stream";
 }
 
