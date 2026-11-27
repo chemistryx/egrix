@@ -1,5 +1,5 @@
 import {
-  connectStream, eventRow, getJson, scheduleRetry, setText, setUptime,
+  connectStream, eventRow, getJson, scheduleRetry, setStatus, setText,
   setupPopover,
 } from "./common.js";
 
@@ -134,7 +134,7 @@ async function reload() {
 
   const url = `/api/stream?${query({ since: body.data.last_id })}`;
   stream = connectStream(url, {
-    status: (data) => setUptime(data.uptime_sec),
+    status: setStatus,
     events: prependEvent,
   }, reload);
 }

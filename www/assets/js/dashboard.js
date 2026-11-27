@@ -1,5 +1,5 @@
 import {
-  connectStream, el, getJson, scheduleRetry, setText, setUptime,
+  connectStream, el, getJson, scheduleRetry, setStatus, setText,
 } from "./common.js";
 import {
   MinuteStats, drawActivity, drawSparkline, setupActivityTooltip,
@@ -115,7 +115,7 @@ async function start() {
   renderStats();
 
   const stream = connectStream(`/api/stream?since=${lastId}`, {
-    status: (data) => setUptime(data.uptime_sec),
+    status: setStatus,
     connections: (change) => store.apply(change),
     events: onEvent,
   }, start);

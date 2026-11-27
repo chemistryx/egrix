@@ -145,11 +145,11 @@ function setReconnect(handler) {
     header.onReconnect = handler;
 }
 
-// 푸터의 가동 시간 갱신 (스트림의 status 메시지)
-export function setUptime(sec) {
+// 푸터의 버전과 가동 시간 갱신 (스트림의 status 메시지)
+export function setStatus(status) {
   const footer = document.querySelector("egrix-footer");
   if (footer)
-    footer.setUptime(sec);
+    footer.setStatus(status);
 }
 
 // assets/icons의 아이콘 (CSS .icon-이름, 색은 글자색을 따름)

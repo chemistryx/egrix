@@ -103,16 +103,17 @@ function formatUptime(sec) {
     .join(" ");
 }
 
-// 푸터: 저작권, 가동 시간 (스트림의 status를 받을 때 setUptime으로 갱신)
+// 푸터: 저작권과 버전, 가동 시간 (스트림의 status를 받을 때 setStatus로 갱신)
 class EgrixFooter extends HTMLElement {
   connectedCallback() {
+    this.name = el("span", {}, "© 2026 egrix");
     this.uptime = el("span", {});
-    this.append(el("footer", { class: "pagefoot" },
-                   el("span", {}, "© 2026 egrix"), this.uptime));
+    this.append(el("footer", { class: "pagefoot" }, this.name, this.uptime));
   }
 
-  setUptime(sec) {
-    this.uptime.textContent = `Uptime ${formatUptime(sec)}`;
+  setStatus(status) {
+    this.name.textContent = `© 2026 egrix v${status.version}`;
+    this.uptime.textContent = `Uptime ${formatUptime(status.uptime_sec)}`;
   }
 }
 

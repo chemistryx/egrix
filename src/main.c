@@ -1,10 +1,11 @@
 /**
  * egrixd entrypoint
- * 사용법: egrixd [-c 설정 파일] [-d] [-v]
+ * 사용법: egrixd [-c 설정 파일] [-d] [-v] [--version]
  *   -c: 설정 파일 경로 (기본 conf/egrixd.conf)
  *   -d: dry-run, 판정 결과를 화면에만 출력하고 대응하지 않음 (root 불필요)
  *       kill, nft, PID 파일, 로그 파일, syslog, 백그라운드 실행 모두 미사용
  *   -v: DEBUG 레벨까지 출력 (설정 파일의 log_level 무시)
+ *   --version: 버전 출력 후 종료
  * OpenAI API 키 파일(설정 api_key_file)이 없거나 읽을 수 없으면 LLM 없이 실행
  *   (리버스 셸 차단과 허용 목록만 동작, 그 외 연결은 PENDING으로 출력)
  * 시그널
@@ -20,6 +21,7 @@
 #include "core/monitor.h"
 #include "core/notify.h"
 #include "core/pidfile.h"
+#include "core/version.h"
 #include "detect/policy.h"
 #include "llm/llm.h"
 #include "respond/responder.h"
@@ -28,6 +30,7 @@
 
 #include <arpa/inet.h>
 #include <errno.h>
+#include <getopt.h>
 #include <ifaddrs.h>
 #include <pthread.h>
 #include <signal.h>
@@ -69,7 +72,11 @@ int main(int argc, char **argv)
     int verbose = 0;
     int opt;
 
-    while ((opt = getopt(argc, argv, "c:dvh")) != -1) {
+    static const struct option long_opts[] = {
+        { "version", no_argument, NULL, 'V' },
+        { NULL, 0, NULL, 0 },
+    };
+    while ((opt = getopt_long(argc, argv, "c:dvh", long_opts, NULL)) != -1) {
         if (opt == 'c') {
             config_path = optarg;
             continue;
@@ -82,7 +89,12 @@ int main(int argc, char **argv)
             verbose = 1;
             continue;
         }
-        fprintf(stderr, "usage: %s [-c config] [-d] [-v]\n", argv[0]);
+        if (opt == 'V') {
+            printf("egrixd %s\n", EG_VERSION);
+            return 0;
+        }
+        fprintf(stderr, "usage: %s [-c config] [-d] [-v] [--version]\n",
+                argv[0]);
         return (opt == 'h') ? 0 : 2;
     }
 
@@ -93,8 +105,8 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    log_info("egrixd started (%s, %d rule(s), block_timeout %ds, LLM %s%s)",
-             g_dry_run ? "dry-run" : "enforcing", g_policy.n_rules,
+    log_info("egrixd %s started (%s, %d rule(s), block_timeout %ds, LLM %s%s)",
+             EG_VERSION, g_dry_run ? "dry-run" : "enforcing", g_policy.n_rules,
              g_config.block_timeout, g_use_llm ? EG_LLM_MODEL : "off",
              g_config.hold_pending ? ", hold_pending" : "");
     print_dashboard();

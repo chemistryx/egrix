@@ -95,6 +95,7 @@ $ sudo ./egrixd -v
 | `-c <설정 파일>` | 설정 파일 경로 지정 (기본 `conf/egrixd.conf`) |
 | `-d` | dry-run, 판정 결과만 화면에 출력하고 차단하지 않음 (root 불필요) |
 | `-v` | verbose 모드 |
+| `--version` | 버전 출력 |
 | `-h` | 사용법 출력 |
 
 Ctrl+C(SIGINT) 또는 SIGTERM으로 종료할 수 있습니다. 종료 시 nft 차단 규칙(`inet egrix` 테이블)이 삭제됩니다.

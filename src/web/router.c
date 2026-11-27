@@ -4,6 +4,7 @@
 #include "core/event_ring.h"
 #include "core/logger.h"
 #include "core/stats.h"
+#include "core/version.h"
 #include "web/auth.h"
 #include "web/sse.h"
 #include "web/static.h"
@@ -133,6 +134,7 @@ json_object *router_status(void)
     json_object_object_add(counts, "error", json_object_new_int64(n.error));
 
     json_object *data = json_object_new_object();
+    json_object_object_add(data, "version", json_object_new_string(EG_VERSION));
     json_object_object_add(data, "uptime_sec",
                            json_object_new_int64(time(NULL) - g_started));
     json_object_object_add(data, "counts", counts);

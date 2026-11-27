@@ -39,7 +39,8 @@ void router_init(const char *web_root);
 
 /**
  * GET /api/status와 스트림 status 이벤트의 data
- * {"uptime_sec": N, "counts": {"block", "review", "action", "error"}}
+ * {"version": "1.0.0", "uptime_sec": N,
+ *  "counts": {"block", "review", "action", "error"}}
  */
 json_object *router_status(void);
 

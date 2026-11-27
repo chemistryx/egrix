@@ -1,4 +1,4 @@
-import { connectStream, setText, setUptime } from "./common.js";
+import { connectStream, setStatus, setText } from "./common.js";
 import { ConnStore, ConnTable, sortConnections } from "./conntable.js";
 
 const AGE_REFRESH_MS = 30000; // Open for를 다시 그리는 간격
@@ -53,7 +53,7 @@ const store = new ConnStore(render);
  */
 function start() {
   const stream = connectStream("/api/stream", {
-    status: (data) => setUptime(data.uptime_sec),
+    status: setStatus,
     connections: (change) => store.apply(change),
   }, start);
   stream.onopen = () => store.clear();
