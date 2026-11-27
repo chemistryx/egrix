@@ -22,14 +22,13 @@ function renderStats() {
   setText("count-block", stats.sum("block"));
   setText("count-review", stats.sum("review"));
 
-  const spark = (id, key, stroke, fill) => {
-    drawSparkline(document.getElementById(id), stats.series(key),
-                  stroke, fill);
+  const spark = (id, key) => {
+    drawSparkline(document.getElementById(id), stats.series(key));
   };
-  spark("spark-conn", "conns", "#8a94a0", "#f1f3f5");
-  spark("spark-pending", "pending", "#8a94a0", "#f1f3f5");
-  spark("spark-block", "block", "#d6336c", "#fdf1f5");
-  spark("spark-review", "review", "#e0a030", "#fdf6e9");
+  spark("spark-conn", "conns");
+  spark("spark-pending", "pending");
+  spark("spark-block", "block");
+  spark("spark-review", "review");
 
   drawActivity(document.getElementById("activity-bars"),
                document.getElementById("activity-grid"),

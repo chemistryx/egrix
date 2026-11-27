@@ -7,9 +7,6 @@ import {
 // 위험한 판정이 위로 오도록 정렬 순서
 const VERDICT_ORDER = { BLOCK: 0, REVIEW: 1, PENDING: 2, ALLOW: 3 };
 
-// 신뢰도 막대 색 (판정 색)
-const CONF_COLOR = { BLOCK: "#d6336c", REVIEW: "#e0a030", ALLOW: "#2f9e44" };
-
 // 판정 위험도 순, 같은 판정 안에서는 최근 연결이 위
 export function sortConnections(list) {
   return list.slice().sort((a, b) => {
@@ -40,9 +37,10 @@ function confidenceCell(conn) {
     return td;
   }
 
+  // 막대 색은 판정별 CSS 클래스 (.conf-block 등)
   const fill = document.createElement("span");
+  fill.className = `conf-${conn.verdict.toLowerCase()}`;
   fill.style.width = `${Math.round(conn.confidence * 100)}%`;
-  fill.style.background = CONF_COLOR[conn.verdict];
   const bar = document.createElement("span");
   bar.className = "conf-bar";
   bar.appendChild(fill);

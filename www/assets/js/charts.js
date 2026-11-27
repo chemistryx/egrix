@@ -79,8 +79,8 @@ export class MinuteStats {
   }
 }
 
-// 카드 바닥에 깔리는 추이 그래프 (선과 옅은 면)
-export function drawSparkline(svg, values, stroke, fill) {
+// 카드 바닥에 깔리는 추이 그래프 (선과 옅은 면, 색은 CSS의 .spark-*)
+export function drawSparkline(svg, values) {
   const max = Math.max(1, ...values);
   const points = values.map((v, i) => {
     const x = (i / (values.length - 1)) * 100;
@@ -90,14 +90,8 @@ export function drawSparkline(svg, values, stroke, fill) {
 
   const area = document.createElementNS(SVG_NS, "polygon");
   area.setAttribute("points", `0,24 ${points} 100,24`);
-  area.setAttribute("fill", fill);
-
   const line = document.createElementNS(SVG_NS, "polyline");
   line.setAttribute("points", points);
-  line.setAttribute("fill", "none");
-  line.setAttribute("stroke", stroke);
-  line.setAttribute("stroke-width", "1.2");
-  line.setAttribute("vector-effect", "non-scaling-stroke");
 
   svg.replaceChildren(area, line);
 }

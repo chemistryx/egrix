@@ -1,0 +1,53 @@
+/* 로그인 화면 (body.login) */
+
+body.login {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+}
+
+.login form {
+  width: 320px;
+  padding: 28px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.login h1 {
+  margin: 0 0 20px;
+  font-size: 20px;
+}
+
+.login label {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--muted);
+}
+
+.login input {
+  width: 100%;
+  margin-bottom: 14px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+}
+
+.login button {
+  width: 100%;
+  padding: 9px;
+  border: none;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.login .error {
+  margin: 0 0 14px;
+  color: var(--invalid);
+}

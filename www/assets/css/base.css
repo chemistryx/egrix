@@ -1,0 +1,624 @@
+/* 모든 화면 공통: 색, 헤더와 푸터, 카드, 도구 줄, 표, 판정 표시 */
+
+:root {
+  /* 바탕과 글자 */
+  --bg: #f6f7f9;
+  --panel: #ffffff;
+  --border: #e2e5ea;
+  --subtle: #f1f3f5; /* 선택된 탭, 칩, 개수 칩 바탕, 옅은 구분선 */
+  --line: #e9ecef; /* 빈 막대, 신뢰도 막대 바탕 */
+  --text: #1f2328;
+  --text-soft: #3d444d;
+  --muted: #6b7280;
+  --faint: #868e96;
+  --accent: #1c7ed6;
+  --shadow: 0 6px 18px rgba(31, 35, 40, 0.10);
+
+  /* 판정 글씨와 점 (흰 바탕 대비 4.5:1 이상) */
+  --block: #c2255c;
+  --review: #9a6310;
+  --allow: #2b8a3e;
+  --error: #b02525;
+  --pending: #6c757d;
+  --pending-text: #495057;
+
+  /* 판정 행 배경 */
+  --block-bg: #fdf0f4;
+  --review-bg: #fdf6e7;
+  --error-bg: #fdeeee;
+
+  /* 차트, 신뢰도 막대처럼 면으로 칠하는 판정 색 */
+  --block-fill: #d6336c;
+  --review-fill: #e0a030;
+  --allow-fill: #2f9e44;
+  --allow-bar: #c3ccd6; /* Activity의 allow 막대 */
+  --neutral-fill: #8a94a0;
+
+  /* 입력 검사 */
+  --valid: #2f9e44;
+  --valid-bg: #f1faf3;
+  --invalid: #c92a2a;
+  --invalid-bg: #fdf1f1;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* display를 지정한 요소도 hidden 속성이면 숨김 */
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+main {
+  display: grid;
+  gap: 16px;
+  padding: 24px;
+}
+
+.mono {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* 공통 헤더 (assets/js/layout.js의 egrix-header) */
+.topbar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  height: 56px;
+  padding: 0 24px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+
+.brand {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+nav {
+  display: flex;
+  gap: 4px;
+}
+
+nav a {
+  padding: 6px 12px;
+  border-radius: 6px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+nav a:hover {
+  background: var(--bg);
+}
+
+nav a.active {
+  background: var(--subtle);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.account {
+  margin-left: auto;
+}
+
+.account-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.account-button:hover,
+.account-button[aria-expanded="true"] {
+  background: var(--subtle);
+}
+
+.account-menu {
+  position: absolute;
+  top: 52px;
+  right: 24px;
+  z-index: 10;
+  width: 220px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+}
+
+.account-menu .who {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--subtle);
+}
+
+.account-menu .who span {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.account-menu button {
+  width: 100%;
+  padding: 10px 14px;
+  border: none;
+  background: var(--panel);
+  color: var(--error);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.account-menu button:hover {
+  background: var(--bg);
+}
+
+/* 스트림이 끊겼을 때 헤더 아래 배너, 본문은 흐리게 */
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 24px;
+  background: #fff4e0;
+  border-bottom: 1px solid #f0d9a8;
+  color: #7a4d06;
+  font-weight: 600;
+}
+
+.banner button {
+  margin-left: auto;
+  padding: 4px 12px;
+  border: 1px solid #e0c48c;
+  border-radius: 6px;
+  background: var(--panel);
+  color: #7a4d06;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+body.disconnected main {
+  opacity: 0.55;
+}
+
+/* 공통 푸터 (egrix-footer) */
+.pagefoot {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 24px 24px;
+  color: var(--faint);
+  font-size: 12px;
+}
+
+/* 카드(section)와 제목 */
+section {
+  padding: 16px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+section h2 {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.section-head h2 {
+  margin: 0;
+}
+
+.section-head .sub {
+  margin-left: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* 표 카드 맨 위 제목 줄: 제목, 개수 칩, 오른쪽 링크 */
+.card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.card-title h2 {
+  margin: 0;
+}
+
+.card-title .more {
+  margin-left: auto;
+  color: var(--accent);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.count {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--subtle);
+  color: var(--text-soft);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* 표 위 도구 줄: 왼쪽 칩, 오른쪽 입력 (Connections, Events 페이지) */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.chips {
+  display: flex;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.chips button {
+  padding: 5px 12px;
+  border: none;
+  background: var(--panel);
+  color: var(--text-soft);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.chips button + button {
+  border-left: 1px solid var(--border);
+}
+
+.chips button:hover {
+  background: var(--bg);
+}
+
+.chips button.active {
+  background: var(--subtle);
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* 칩 옆의 개수 */
+.chips button span {
+  margin-left: 2px;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.filter-form {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.filter-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 460px;
+  padding: 6px 10px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--muted);
+}
+
+/* Connections 페이지 검색창 */
+.filter-input.search {
+  width: 320px;
+  margin-left: auto;
+}
+
+.filter-input input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.filter-input.valid {
+  border-color: var(--valid);
+  background: var(--valid-bg);
+}
+
+.filter-input.invalid {
+  border-color: var(--invalid);
+  background: var(--invalid-bg);
+}
+
+.filter-form button {
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.filter-form button:hover {
+  background: var(--bg);
+}
+
+.filter-form .icon-button {
+  width: 32px;
+  padding: 6px 0;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.filter-error {
+  margin: 0;
+  color: var(--invalid);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 13px;
+}
+
+.popover {
+  position: absolute;
+  top: 40px;
+  right: 0;
+  z-index: 10;
+  width: 400px;
+  padding: 12px 14px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+  font-size: 13px;
+}
+
+/* 이름 하나에 값 여러 줄도 값 칸에 정렬 */
+.popover dd {
+  grid-column: 2;
+}
+
+/* 표 */
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th {
+  padding: 6px 8px;
+  color: var(--muted);
+  font-weight: 500;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+tr:last-child td {
+  border-bottom: none;
+}
+
+th.right,
+td.right {
+  text-align: right;
+}
+
+/* 표 칸: 시각, 프로세스 이름, 한 줄 말줄임 메시지 */
+td.time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+td.proc {
+  font-weight: 600;
+}
+
+td.msg {
+  max-width: 440px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+tbody tr.row {
+  cursor: pointer;
+}
+
+tbody tr.row:hover {
+  background: var(--bg);
+}
+
+/* 위험한 판정과 대응은 행 전체에 옅은 배경 */
+tr.sev-block {
+  background: var(--block-bg);
+}
+
+tr.sev-review {
+  background: var(--review-bg);
+}
+
+tr.sev-error {
+  background: var(--error-bg);
+}
+
+/* 새로 들어온 줄을 잠깐 강조 */
+@keyframes flash {
+  from {
+    background: #fff3bf;
+  }
+}
+
+tr.fresh {
+  animation: flash 1.8s ease-out;
+}
+
+tr.detail td {
+  padding: 4px 8px 12px 40px;
+  background: var(--bg);
+  white-space: normal;
+}
+
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 16px;
+  margin: 0;
+}
+
+dt {
+  color: var(--muted);
+}
+
+dd {
+  margin: 0;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  word-break: break-all;
+}
+
+/* 표만 담는 카드, 아래 문구는 빈 상태 안내와 무한 스크롤 감지 위치 */
+section.table-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.table-card th,
+.table-card td {
+  padding: 9px 16px;
+}
+
+.list-end {
+  min-height: 20px;
+  margin: 0;
+  padding: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* 행이 하나도 없으면 머리줄을 숨기고 안내 문구를 여유 있게 */
+.table-card table:has(tbody:empty) thead {
+  display: none;
+}
+
+.table-card table:has(tbody:empty) + .list-end,
+.attention-list:empty + .list-end {
+  padding: 40px 12px;
+}
+
+/* 판정, 이벤트 종류 표시: 배경 없이 점과 굵은 글씨, PENDING만 회색 */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 72px;
+  color: var(--pending-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.badge::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pending);
+}
+
+.v-block,
+.v-action {
+  color: var(--block);
+}
+
+.v-review {
+  color: var(--review);
+}
+
+.v-allow {
+  color: var(--allow);
+}
+
+.v-error {
+  color: var(--error);
+}
+
+.v-block::before,
+.v-action::before {
+  background: var(--block);
+}
+
+.v-review::before {
+  background: var(--review);
+}
+
+.v-allow::before {
+  background: var(--allow);
+}
+
+.v-error::before {
+  background: var(--error);
+}
+
+/* 연결 표의 신뢰도: 판정 색 막대 + 숫자 */
+.conf {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.conf-bar {
+  width: 56px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.conf-bar span {
+  display: block;
+  height: 100%;
+}
+
+.conf-block {
+  background: var(--block-fill);
+}
+
+.conf-review {
+  background: var(--review-fill);
+}
+
+.conf-allow {
+  background: var(--allow-fill);
+}
