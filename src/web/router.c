@@ -3,6 +3,7 @@
 #include "core/event_filter.h"
 #include "core/event_ring.h"
 #include "core/logger.h"
+#include "core/review.h"
 #include "core/stats.h"
 #include "core/version.h"
 #include "web/auth.h"
@@ -71,6 +72,8 @@ static int handle_events(int fd, const struct eg_http_request *req,
                          struct eg_route_result *res);
 static int handle_stream(int fd, const struct eg_http_request *req,
                          struct eg_route_result *res);
+static int handle_review(int fd, const struct eg_http_request *req,
+                         struct eg_route_result *res);
 
 static const struct route ROUTES[] = {
     { "GET", "/api/status", handle_status }, // 데몬 상태
@@ -79,6 +82,7 @@ static const struct route ROUTES[] = {
     { "GET", "/api/events", handle_events }, // 지나간 이벤트 기록
     { "GET", "/api/stream", handle_stream }, // 실시간 변경 수신 (SSE)
     { "GET", "/api/session", handle_session }, // 현재 로그인 상태
+    { "POST", "/api/review", handle_review }, // REVIEW 연결 허용, 차단 결정
     { "POST", "/api/login", handle_login }, // 로그인 폼 전송
     { "POST", "/api/logout", handle_logout }, // 로그아웃
 };
@@ -470,4 +474,45 @@ static json_object *count_or_null(int value)
     if (value < 0)
         return NULL;
     return json_object_new_int(value);
+}
+
+/**
+ * POST /api/review, 폼(id=연결 id, action=allow|block)으로 REVIEW 연결 결정
+ * 성공 {"status": true, "data": {}}, 닫힌 연결 404, REVIEW가 아니면 409
+ * 로그인을 켠 경우에만 허용 (인증이 없으면 로컬 프로세스가 자기 연결 허용 가능)
+ */
+static int handle_review(int fd, const struct eg_http_request *req,
+                         struct eg_route_result *res)
+{
+    (void)res;
+    if (!auth_enabled())
+        return send_api_fail(fd, 403, "dashboard login required to review",
+                             NULL);
+
+    uint64_t id = 0;
+    char action[8] = "";
+    if (http_query_u64(req->body, "id", &id) < 0 || id == 0)
+        return send_api_fail(fd, 400, "invalid id", NULL);
+    http_query_get(req->body, "action", action, sizeof(action));
+
+    int allow = strcmp(action, "allow") == 0;
+    if (!allow && strcmp(action, "block") != 0)
+        return send_api_fail(fd, 400, "action must be allow or block", NULL);
+
+    const char *who = auth_user();
+    switch (review_decide((unsigned long)id, allow, who)) {
+    case EG_REVIEW_OK:
+        break;
+    case EG_REVIEW_NOT_FOUND:
+        return send_api_fail(fd, 404, "connection already closed", NULL);
+    case EG_REVIEW_NOT_AWAITING:
+        return send_api_fail(fd, 409, "connection is not awaiting review",
+                             NULL);
+    case EG_REVIEW_QUEUE_FULL:
+        return send_api_fail(fd, 503, "block queue full, try again", NULL);
+    }
+
+    log_info("web: review %s (connection %llu, user %s)", action,
+             (unsigned long long)id, who);
+    return send_api_ok(fd, json_object_new_object());
 }

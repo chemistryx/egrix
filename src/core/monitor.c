@@ -31,7 +31,7 @@ static int g_recent_next;
 
 static void handle_conn(const struct eg_conn *c);
 static void carry_over(const struct eg_conn_entry *prev);
-static void refresh_pending(struct eg_conn_entry *e);
+static void refresh_verdict(struct eg_conn_entry *e);
 static void block_reverse_shell(const struct eg_conn *c, pid_t shell_pid);
 static void judge_new(const struct eg_conn *c, const struct eg_proc_info *pi,
                       struct eg_judgement *j);
@@ -108,17 +108,24 @@ static void handle_conn(const struct eg_conn *c)
     record(c, &pi, &j, time(NULL));
 }
 
-// 직전 판정을 이번 목록으로 복사, LLM 판정 대기 중이면 결과 도착 여부 확인
+/**
+ * 직전 판정을 이번 목록으로 복사
+ * LLM 판정 대기(PENDING)나 사용자 확인 대기(REVIEW)면 결과 도착 여부 확인
+ */
 static void carry_over(const struct eg_conn_entry *prev)
 {
     struct eg_conn_entry e = *prev;
-    if (e.judgement.verdict == EG_VERDICT_PENDING)
-        refresh_pending(&e);
+    if (e.judgement.verdict == EG_VERDICT_PENDING ||
+        e.judgement.verdict == EG_VERDICT_REVIEW)
+        refresh_verdict(&e);
     conn_state_add(&e);
 }
 
-// 워커가 판정 캐시에 저장한 LLM 결과로 PENDING 상태 갱신
-static void refresh_pending(struct eg_conn_entry *e)
+/**
+ * 판정 캐시에 저장된 결과로 대기 상태 갱신
+ * PENDING은 워커의 LLM 판정, REVIEW는 대시보드의 사용자 결정(core/review)
+ */
+static void refresh_verdict(struct eg_conn_entry *e)
 {
     struct eg_cache_key key;
     cache_key_make(&key, &e->conn, e->exe);
@@ -174,7 +181,7 @@ static void judge_new(const struct eg_conn *c, const struct eg_proc_info *pi,
 
 /**
  * 차단 목록 적중 시 즉시 차단, 캐시 적중 시 저장된 판정 적용,
- * 둘 다 아니면 LLM 판정 큐에 추가 (결과는 다음 스캔의 refresh_pending에서 반영)
+ * 둘 다 아니면 LLM 판정 큐에 추가 (결과는 다음 스캔의 refresh_verdict에서 반영)
  * 같은 키가 판정 중이면 대기 (PENDING 예약으로 중복 호출 방지)
  */
 static void judge_with_llm(const struct eg_conn *c,
@@ -221,15 +228,20 @@ static void judge_with_llm(const struct eg_conn *c,
     event_brief(EG_LOG_INFO, "PENDING", c, pi, msg);
 }
 
-// 저장된 판정 출력, BLOCK이면 이번 연결도 차단 요청
+/**
+ * 저장된 판정 출력, BLOCK이면 이번 연결도 차단 요청
+ * 출처는 LLM 판정이면 "LLM(cached)", 사용자 결정이면 "user(cached)"
+ */
 static void apply_cached(const struct eg_conn *c,
                          const struct eg_proc_info *pi,
                          struct eg_judgement *hit)
 {
     if (hit->verdict == EG_VERDICT_PENDING)
-        return; // 같은 키 판정 진행 중, 결과는 refresh_pending에서 반영
+        return; // 같은 키 판정 진행 중, 결과는 refresh_verdict에서 반영
 
-    snprintf(hit->source, sizeof(hit->source), "LLM(cached)");
+    int by_user = strncmp(hit->source, "user", 4) == 0;
+    snprintf(hit->source, sizeof(hit->source), "%s(cached)",
+             by_user ? "user" : "LLM");
     event_judgement(c, pi, hit);
 
     if (hit->verdict == EG_VERDICT_BLOCK)

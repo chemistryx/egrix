@@ -20,8 +20,8 @@
 json_object *view_conn(const struct eg_conn_entry *e);
 
 /**
- * 이벤트 기록: id, time, level, tag, pid, process, user, exe, cmdline, parent,
- *   cwd, local, remote, message
+ * 이벤트 기록: id, conn_id(연결 항목 id와 같은 소켓 inode), time, level, tag,
+ *   pid, process, user, exe, cmdline, parent, cwd, local, remote, message
  * 판정 이벤트면 판정 필드 추가
  */
 json_object *view_event(const struct eg_event_record *r);

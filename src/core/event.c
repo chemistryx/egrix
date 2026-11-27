@@ -76,13 +76,14 @@ void event_action(const struct eg_conn *c, const struct eg_proc_info *pi,
 
 /**
  * BLOCK, REVIEW는 사람이 확인할 알림 (WARN)
- * 새 LLM 판정 ALLOW는 INFO, 캐시 등 이미 출력한 판정의 반복은 DEBUG
+ * 새 LLM 판정과 사용자 결정 ALLOW는 INFO
+ * 캐시 등 이미 출력한 판정의 반복은 DEBUG
  */
 static enum eg_log_level judgement_level(const struct eg_judgement *j)
 {
     if (j->verdict != EG_VERDICT_ALLOW)
         return EG_LOG_WARN;
-    if (strcmp(j->source, "LLM") == 0)
+    if (strcmp(j->source, "LLM") == 0 || strcmp(j->source, "user") == 0)
         return EG_LOG_INFO;
     return EG_LOG_DEBUG;
 }
@@ -149,7 +150,7 @@ static void print_line_head(enum eg_log_level level, const char *tag,
 static void print_judge_summary(const struct eg_judgement *j)
 {
     log_printf("%s", j->source);
-    if (strcmp(j->source, "rule") != 0)
+    if (strcmp(j->source, "rule") != 0 && strncmp(j->source, "user", 4) != 0)
         log_printf(" conf=%.2f", j->confidence);
     if (j->category[0] != '\0')
         log_printf(" type=%s", j->category);

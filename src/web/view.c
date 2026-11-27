@@ -32,6 +32,8 @@ json_object *view_event(const struct eg_event_record *r)
 {
     json_object *obj = json_object_new_object();
     json_object_object_add(obj, "id", json_object_new_int64((int64_t)r->id));
+    json_object_object_add(obj, "conn_id",
+                           json_object_new_int64((int64_t)r->conn.inode));
     json_object_object_add(obj, "time", iso_time(r->time));
     json_object_object_add(obj, "level",
                            json_object_new_string(log_level_name(r->level)));
