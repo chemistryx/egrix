@@ -36,20 +36,31 @@
               aria-label="Filter syntax" aria-expanded="false">
         <span class="icon icon-help" aria-hidden="true"></span>
       </button>
-      <div id="syntax" class="popover" hidden>
-        <dl>
-          <dt>Fields</dt>
-          <dd>tag proc pid user exe cmd src dst sport dport</dd>
-          <dd>category source conf msg</dd>
-          <dt>Operators</dt>
-          <dd>== != contains &lt; &lt;= &gt; &gt;=</dd>
-          <dd>&amp;&amp; || ! (and or not), ( )</dd>
-          <dt>Examples</dt>
-          <dd>dst == 10.0.0.0/8 &amp;&amp; dport == 4444</dd>
-          <dd>proc contains curl and not user == root</dd>
-          <dd>conf &lt; 0.7 &amp;&amp; source == llm</dd>
-          <dd>curl (a bare word searches all text)</dd>
-        </dl>
+      <div id="syntax" class="popover syntax" hidden>
+        <h3>Fields</h3>
+        <div class="tokens">
+          <code>tag</code> <code>proc</code> <code>pid</code> <code>user</code>
+          <code>exe</code> <code>cmd</code> <code>src</code> <code>dst</code>
+          <code>sport</code> <code>dport</code> <code>category</code>
+          <code>source</code> <code>conf</code> <code>msg</code>
+        </div>
+        <h3>Operators</h3>
+        <div class="tokens">
+          <code>==</code> <code>!=</code> <code>contains</code>
+          <code>&lt;</code> <code>&lt;=</code>
+          <code>&gt;</code> <code>&gt;=</code>
+          <code>&amp;&amp;</code> <code>||</code> <code>!</code>
+          <code>and</code> <code>or</code> <code>not</code> <code>( )</code>
+        </div>
+        <h3>Examples</h3>
+        <ul class="examples">
+          <li><code>dst == 10.0.0.0/8 &amp;&amp; dport == 4444</code></li>
+          <li><code>proc contains curl and not user == root</code></li>
+          <li><code>conf &lt; 0.7 &amp;&amp; source == llm</code></li>
+          <li>
+            <code>curl</code> <span>A bare word searches all text</span>
+          </li>
+        </ul>
       </div>
     </form>
   </div>

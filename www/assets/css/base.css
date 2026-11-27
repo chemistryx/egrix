@@ -440,8 +440,8 @@ section h2 {
   top: 40px;
   right: 0;
   z-index: 10;
-  width: 400px;
-  padding: 12px 14px;
+  width: 420px;
+  padding: 14px 16px;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -449,9 +449,54 @@ section h2 {
   font-size: 13px;
 }
 
-/* 이름 하나에 값 여러 줄도 값 칸에 정렬 */
-.popover dd {
-  grid-column: 2;
+/* 필터 도움말: 항목 제목 아래 필드, 연산자 칩과 예시 식 */
+.syntax h3 {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.syntax h3 ~ h3 {
+  margin-top: 14px;
+}
+
+.syntax code {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+
+.syntax .tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.syntax .tokens code {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--subtle);
+  color: var(--text-soft);
+}
+
+.syntax .examples {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.syntax .examples li {
+  padding: 5px 8px;
+  border-radius: 4px;
+  background: var(--subtle);
+}
+
+.syntax .examples span {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 /* 표 */
@@ -571,10 +616,11 @@ tr.detail td {
 }
 
 .detail dl {
+  display: grid;
   grid-template-columns: 64px minmax(0, 1fr);
   gap: 4px 14px;
   max-width: 1000px;
-  margin-top: 14px;
+  margin: 14px 0 0;
   padding-top: 12px;
   border-top: 1px solid var(--border);
 }
@@ -586,6 +632,7 @@ tr.detail td {
 }
 
 .detail dt {
+  color: var(--muted);
   font-size: 12px;
   line-height: 20px;
 }
@@ -599,28 +646,12 @@ tr.detail td {
 
 .detail dd {
   min-width: 0;
+  margin: 0;
   color: var(--text-soft);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
   font-size: 12.5px;
   line-height: 20px;
-  word-break: normal;
   overflow-wrap: anywhere;
-}
-
-dl {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 2px 16px;
-  margin: 0;
-}
-
-dt {
-  color: var(--muted);
-}
-
-dd {
-  margin: 0;
-  font-family: ui-monospace, Menlo, Consolas, monospace;
-  word-break: break-all;
 }
 
 /* 표만 담는 카드, 아래 문구는 빈 상태 안내와 무한 스크롤 감지 위치 */
