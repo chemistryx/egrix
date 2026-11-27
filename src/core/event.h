@@ -26,7 +26,7 @@ void event_brief(enum eg_log_level level, const char *tag,
  * BLOCK, REVIEW (WARN): 요약 줄 + 상세 필드
  *   (exe, user, cmdline, 부모, cwd, 근거, 사유)
  * 새 LLM 판정 ALLOW (INFO): "LLM conf=0.94 type=benign_service" 형식 한 줄
- * 사용자 결정 ALLOW (INFO): "user type=benign_service" 형식 한 줄
+ * 사용자, 시간 초과 결정 ALLOW (INFO): "user type=benign_service" 형식 한 줄
  * 캐시 ALLOW (DEBUG): 한 줄, DEBUG 레벨에서는 모든 ALLOW를 상세 블록으로 출력
  * cmdline은 마스킹 후 출력
  */

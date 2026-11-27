@@ -1,6 +1,7 @@
 #include "core/engine.h"
 #include "core/event.h"
 #include "core/queue.h"
+#include "core/review.h"
 #include "detect/blocklist.h"
 #include "llm/llm.h"
 #include "respond/responder.h"
@@ -24,8 +25,8 @@ static int g_dry_run;
 
 static struct eg_inode_map g_responder_map; // 대응기 스레드 전용
 
-// hold_pending으로 SIGSTOP한 pid, 종료 시 일괄 재개용
-#define EG_MAX_HELD (EG_JUDGE_QUEUE_SIZE + EG_LLM_WORKERS)
+// hold 설정으로 SIGSTOP한 pid, 종료 시 일괄 재개용
+#define EG_MAX_HELD (EG_JUDGE_QUEUE_SIZE + EG_LLM_WORKERS + EG_REVIEW_MAX_HELD)
 static pthread_mutex_t g_held_lock = PTHREAD_MUTEX_INITIALIZER;
 static pid_t g_held[EG_MAX_HELD];
 static int g_n_held;
@@ -36,8 +37,6 @@ static void apply_llm_verdict(const struct eg_judge_req *req,
                               struct eg_judgement *j);
 static void execute_block(const struct eg_block_req *req);
 static int kill_holders(unsigned long inode);
-static pid_t hold_process(pid_t pid);
-static void unhold_process(pid_t pid, int resume);
 static int release_all(void);
 
 
@@ -97,11 +96,11 @@ int engine_submit_judge(const struct eg_conn *c, const struct eg_proc_info *pi,
     req.held_pid = 0;
 
     // 큐 추가 후 멈추면 판정이 먼저 끝나 재개 신호를 놓칠 수 있으므로 먼저 멈춤
-    if (g_cfg->hold_pending)
-        req.held_pid = hold_process(pi->pid);
+    if (g_cfg->hold == EG_HOLD_ALL)
+        req.held_pid = engine_hold(pi->pid);
 
     if (queue_push(&g_judge_queue, &req) < 0) {
-        unhold_process(req.held_pid, 1);
+        engine_release(req.held_pid, 1);
         return -1;
     }
     return 0;
@@ -117,6 +116,47 @@ int engine_submit_block(const struct eg_conn *c, const struct eg_proc_info *pi,
     return queue_push(&g_block_queue, &req);
 }
 
+pid_t engine_hold(pid_t pid)
+{
+    if (pid <= 1 || pid == getpid())
+        return 0;
+
+    pid_t held = 0;
+    pthread_mutex_lock(&g_held_lock);
+
+    int already = 0;
+    for (int i = 0; i < g_n_held; i++) {
+        if (g_held[i] == pid)
+            already = 1;
+    }
+
+    // 이미 보류 중이면 먼저 보류한 요청이 재개 담당
+    if (!already && g_n_held < EG_MAX_HELD && kill(pid, SIGSTOP) == 0) {
+        g_held[g_n_held++] = pid;
+        held = pid;
+    }
+
+    pthread_mutex_unlock(&g_held_lock);
+    return held;
+}
+
+void engine_release(pid_t pid, int resume)
+{
+    if (pid == 0)
+        return;
+
+    pthread_mutex_lock(&g_held_lock);
+    for (int i = 0; i < g_n_held; i++) {
+        if (g_held[i] != pid)
+            continue;
+        g_held[i] = g_held[--g_n_held]; // 마지막 항목으로 빈자리 채움
+        if (resume)
+            kill(pid, SIGCONT);
+        break;
+    }
+    pthread_mutex_unlock(&g_held_lock);
+}
+
 
 static void *worker_main(void *arg)
 {
@@ -128,13 +168,13 @@ static void *worker_main(void *arg)
         struct eg_judgement j;
         int rc = llm_judge(&req.conn, &req.proc, &j);
         if (rc == EG_LLM_ABORTED) {
-            unhold_process(req.held_pid, 1);
+            engine_release(req.held_pid, 1);
             continue; // 종료 중, 오류 아님
         }
 
         if (rc < 0) {
             // 차단 없이 통과 (fail-open), 다음 연결에서 재시도
-            unhold_process(req.held_pid, 1);
+            engine_release(req.held_pid, 1);
             verdict_cache_remove(&req.key);
             char msg[EG_REASON_LEN + 32];
             snprintf(msg, sizeof(msg), "LLM failed, not blocked: %s",
@@ -145,9 +185,15 @@ static void *worker_main(void *arg)
 
         apply_llm_verdict(&req, &j);
 
+        // REVIEW는 사용자 결정까지 보류를 넘겨받음 (보류하지 않으면 재개)
+        if (j.verdict == EG_VERDICT_REVIEW) {
+            review_hold(&req.conn, &req.proc, &req.key, req.held_pid);
+            continue;
+        }
+
         // BLOCK이면 대응기가 멈춘 상태 그대로 kill, 그 외(dry-run 포함)는 재개
         int will_kill = (j.verdict == EG_VERDICT_BLOCK && !g_dry_run);
-        unhold_process(req.held_pid, !will_kill);
+        engine_release(req.held_pid, !will_kill);
     }
     return NULL;
 }
@@ -222,52 +268,6 @@ static int kill_holders(unsigned long inode)
             killed += k;
     }
     return killed;
-}
-
-/**
- * SIGSTOP 후 보류 목록에 기록
- * 반환값: 보류한 pid, 대상 제외/이미 보류 중/실패 시 0
- */
-static pid_t hold_process(pid_t pid)
-{
-    if (pid <= 1 || pid == getpid())
-        return 0;
-
-    pid_t held = 0;
-    pthread_mutex_lock(&g_held_lock);
-
-    int already = 0;
-    for (int i = 0; i < g_n_held; i++) {
-        if (g_held[i] == pid)
-            already = 1;
-    }
-
-    // 이미 보류 중이면 먼저 보류한 요청이 재개 담당
-    if (!already && g_n_held < EG_MAX_HELD && kill(pid, SIGSTOP) == 0) {
-        g_held[g_n_held++] = pid;
-        held = pid;
-    }
-
-    pthread_mutex_unlock(&g_held_lock);
-    return held;
-}
-
-// 보류 목록에서 제거, resume이면 SIGCONT로 재개
-static void unhold_process(pid_t pid, int resume)
-{
-    if (pid == 0)
-        return;
-
-    pthread_mutex_lock(&g_held_lock);
-    for (int i = 0; i < g_n_held; i++) {
-        if (g_held[i] != pid)
-            continue;
-        g_held[i] = g_held[--g_n_held]; // 마지막 항목으로 빈자리 채움
-        if (resume)
-            kill(pid, SIGCONT);
-        break;
-    }
-    pthread_mutex_unlock(&g_held_lock);
 }
 
 // 보류 목록의 모든 프로세스에 SIGCONT, 재개한 수 반환

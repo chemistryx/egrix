@@ -3,6 +3,7 @@
 #include "core/engine.h"
 #include "core/event.h"
 #include "core/logger.h"
+#include "core/review.h"
 #include "detect/blocklist.h"
 #include "detect/detector.h"
 #include "detect/verdict_cache.h"
@@ -40,6 +41,7 @@ static void judge_with_llm(const struct eg_conn *c,
                            struct eg_judgement *j);
 static void apply_cached(const struct eg_conn *c,
                          const struct eg_proc_info *pi,
+                         const struct eg_cache_key *key,
                          struct eg_judgement *hit);
 static void set_judgement(struct eg_judgement *j, enum eg_verdict v,
                           const char *source, const char *reason);
@@ -74,6 +76,8 @@ void monitor_scan(void)
             handle_conn(c);
     }
     conn_state_commit();
+
+    review_expire(time(NULL));
 }
 
 
@@ -200,7 +204,7 @@ static void judge_with_llm(const struct eg_conn *c,
     cache_key_make(&key, c, pi->exe);
 
     if (verdict_cache_lookup(&key, j) == 0) {
-        apply_cached(c, pi, j);
+        apply_cached(c, pi, &key, j);
         return;
     }
 
@@ -223,29 +227,33 @@ static void judge_with_llm(const struct eg_conn *c,
     }
 
     const char *msg = "no matching rule, sent to LLM";
-    if (g_cfg->hold_pending)
+    if (g_cfg->hold == EG_HOLD_ALL)
         msg = "no matching rule, sent to LLM, process held";
     event_brief(EG_LOG_INFO, "PENDING", c, pi, msg);
 }
 
 /**
- * 저장된 판정 출력, BLOCK이면 이번 연결도 차단 요청
- * 출처는 LLM 판정이면 "LLM(cached)", 사용자 결정이면 "user(cached)"
+ * 저장된 판정 출력, BLOCK이면 이번 연결도 차단 요청, REVIEW면 결정까지 보류
+ * 출처는 저장된 출처 뒤에 "(cached)" ("LLM(cached)", "user(cached)" 등)
  */
 static void apply_cached(const struct eg_conn *c,
                          const struct eg_proc_info *pi,
+                         const struct eg_cache_key *key,
                          struct eg_judgement *hit)
 {
     if (hit->verdict == EG_VERDICT_PENDING)
         return; // 같은 키 판정 진행 중, 결과는 refresh_verdict에서 반영
 
-    int by_user = strncmp(hit->source, "user", 4) == 0;
-    snprintf(hit->source, sizeof(hit->source), "%s(cached)",
-             by_user ? "user" : "LLM");
+    char source[sizeof(hit->source)];
+    snprintf(source, sizeof(source), "%s", hit->source);
+    // 캐시에 저장되는 출처는 "LLM", "user", "timeout" (7자 이하)
+    snprintf(hit->source, sizeof(hit->source), "%.7s(cached)", source);
     event_judgement(c, pi, hit);
 
     if (hit->verdict == EG_VERDICT_BLOCK)
         engine_submit_block(c, pi, hit->reason);
+    else if (hit->verdict == EG_VERDICT_REVIEW)
+        review_hold(c, pi, key, 0);
 }
 
 static void set_judgement(struct eg_judgement *j, enum eg_verdict v,

@@ -21,6 +21,7 @@
 #include "core/monitor.h"
 #include "core/notify.h"
 #include "core/pidfile.h"
+#include "core/review.h"
 #include "core/version.h"
 #include "detect/policy.h"
 #include "llm/llm.h"
@@ -105,10 +106,11 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    log_info("egrixd %s started (%s, %d rule(s), block_timeout %ds, LLM %s%s)",
-             EG_VERSION, g_dry_run ? "dry-run" : "enforcing", g_policy.n_rules,
-             g_config.block_timeout, g_use_llm ? EG_LLM_MODEL : "off",
-             g_config.hold_pending ? ", hold_pending" : "");
+    static const char *const HOLD_NAMES[] = { "no", "review", "all" };
+    log_info("egrixd %s started (%s, %d rule(s), block_timeout %ds, LLM %s, "
+             "hold %s)", EG_VERSION, g_dry_run ? "dry-run" : "enforcing",
+             g_policy.n_rules, g_config.block_timeout,
+             g_use_llm ? EG_LLM_MODEL : "off", HOLD_NAMES[g_config.hold]);
     print_dashboard();
     if (g_config.daemon && !g_dry_run) {
         log_info("running in background (pid %d)", (int)getpid());
@@ -285,6 +287,11 @@ static int start_threads(void)
     // 비밀번호는 auth로 옮긴 뒤 설정 구조체에서 삭제
     auth_init(g_config.web_user, g_config.web_password);
     explicit_bzero(g_config.web_password, sizeof(g_config.web_password));
+
+    review_init(&g_config, g_dry_run, auth_enabled());
+    if (g_config.hold != EG_HOLD_NO && !auth_enabled())
+        log_warn("hold needs dashboard login (web_user, web_password), "
+                 "REVIEW connections not held");
 
     int rc = engine_start(&g_config, g_dry_run, g_use_llm);
     if (rc == 0)

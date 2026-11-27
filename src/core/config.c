@@ -15,6 +15,8 @@ static int parse_int(const char *value, long min, long max, int *out);
 static int parse_double(const char *value, double min, double max,
                         double *out);
 static int parse_yes_no(const char *value, int *out);
+static int parse_hold(const char *value, enum eg_hold_mode *out);
+static int parse_review_default(const char *value, int *block);
 static int parse_ipv4(const char *value, char *out, size_t size);
 static int copy_value(const char *value, char *out, size_t size);
 static void to_absolute(char *path, size_t size);
@@ -29,7 +31,8 @@ void config_defaults(struct eg_config *out)
     snprintf(out->policy_file, sizeof(out->policy_file), "%s",
              EG_DEFAULT_POLICY_FILE);
     out->block_timeout = EG_DEFAULT_BLOCK_TIMEOUT;
-    out->hold_pending = 0;
+    out->hold = EG_HOLD_REVIEW;
+    out->review_timeout = EG_DEFAULT_REVIEW_TIMEOUT;
     out->llm_threshold = EG_DEFAULT_LLM_THRESHOLD;
     snprintf(out->web_addr, sizeof(out->web_addr), "%s", EG_DEFAULT_WEB_ADDR);
     out->web_port = EG_DEFAULT_WEB_PORT;
@@ -93,8 +96,12 @@ static int apply_option(struct eg_config *out, const char *key,
         return copy_value(value, out->policy_file, sizeof(out->policy_file));
     if (strcmp(key, "block_timeout") == 0)
         return parse_int(value, 1, 86400 * 30, &out->block_timeout);
-    if (strcmp(key, "hold_pending") == 0)
-        return parse_yes_no(value, &out->hold_pending);
+    if (strcmp(key, "hold") == 0)
+        return parse_hold(value, &out->hold);
+    if (strcmp(key, "review_timeout") == 0)
+        return parse_int(value, 1, 86400, &out->review_timeout);
+    if (strcmp(key, "review_default") == 0)
+        return parse_review_default(value, &out->review_block);
     if (strcmp(key, "api_key_file") == 0)
         return copy_value(value, out->api_key_file,
                           sizeof(out->api_key_file));
@@ -150,6 +157,32 @@ static int parse_yes_no(const char *value, int *out)
         *out = 1;
     else if (strcmp(value, "no") == 0)
         *out = 0;
+    else
+        return -1;
+    return 0;
+}
+
+// "no", "review", "all" -> 일시정지 범위
+static int parse_hold(const char *value, enum eg_hold_mode *out)
+{
+    if (strcmp(value, "no") == 0)
+        *out = EG_HOLD_NO;
+    else if (strcmp(value, "review") == 0)
+        *out = EG_HOLD_REVIEW;
+    else if (strcmp(value, "all") == 0)
+        *out = EG_HOLD_ALL;
+    else
+        return -1;
+    return 0;
+}
+
+// "allow" -> 0, "block" -> 1
+static int parse_review_default(const char *value, int *block)
+{
+    if (strcmp(value, "allow") == 0)
+        *block = 0;
+    else if (strcmp(value, "block") == 0)
+        *block = 1;
     else
         return -1;
     return 0;

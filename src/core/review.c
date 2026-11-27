@@ -2,15 +2,46 @@
 #include "core/conn_state.h"
 #include "core/engine.h"
 #include "core/event.h"
-#include "detect/verdict_cache.h"
-#include "scan/proc_info.h"
+#include "core/logger.h"
 
+#include <pthread.h>
 #include <stdio.h>
 #include <string.h>
 
+struct held_entry {
+    struct eg_cache_key key;
+    struct eg_conn conn;
+    struct eg_proc_info proc;
+    pid_t pid;
+    time_t since;
+};
+
+static const struct eg_config *g_cfg;
+static int g_dry_run;
+static int g_hold; // hold가 no가 아니고 로그인이 있을 때만 1
+
+// 워커, 스캔, 웹 스레드가 함께 사용 (g_lock)
+static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
+static struct held_entry g_held[EG_REVIEW_MAX_HELD];
+static int g_n_held;
+
 static int find_entry(unsigned long inode, struct eg_conn_entry *out);
 static void load_proc(const struct eg_conn_entry *e, struct eg_proc_info *pi);
+static int take_held(const struct eg_cache_key *key, time_t expired_before,
+                     struct held_entry *out);
+static void release_held(const struct held_entry *h, enum eg_verdict v,
+                         const char *reason, unsigned long blocked_inode);
+static void resolve_key(const struct eg_cache_key *key, enum eg_verdict v,
+                        const char *reason, unsigned long blocked_inode);
+static void decide_by_timeout(const struct held_entry *h);
 
+
+void review_init(const struct eg_config *cfg, int dry_run, int auth)
+{
+    g_cfg = cfg;
+    g_dry_run = dry_run;
+    g_hold = cfg->hold != EG_HOLD_NO && auth;
+}
 
 enum eg_review_result review_decide(unsigned long inode, int allow,
                                     const char *who)
@@ -46,7 +77,50 @@ enum eg_review_result review_decide(unsigned long inode, int allow,
 
     verdict_cache_store(&key, &j);
     event_judgement(&e.conn, &pi, &j);
+    resolve_key(&key, j.verdict, j.reason, allow ? 0 : e.conn.inode);
     return EG_REVIEW_OK;
+}
+
+void review_hold(const struct eg_conn *c, const struct eg_proc_info *pi,
+                 const struct eg_cache_key *key, pid_t held_pid)
+{
+    if (!g_hold) {
+        engine_release(held_pid, 1);
+        return;
+    }
+
+    // 이미 다른 요청이 멈춰 둔 프로세스면 0, 그 요청이 재개 담당
+    pid_t pid = held_pid != 0 ? held_pid : engine_hold(pi->pid);
+    if (pid == 0)
+        return;
+
+    pthread_mutex_lock(&g_lock);
+    int added = g_n_held < EG_REVIEW_MAX_HELD;
+    if (added) {
+        struct held_entry *h = &g_held[g_n_held++];
+        h->key = *key;
+        h->conn = *c;
+        h->proc = *pi;
+        h->pid = pid;
+        h->since = time(NULL);
+    }
+    pthread_mutex_unlock(&g_lock);
+
+    if (!added) {
+        engine_release(pid, 1);
+        log_warn("review: too many held processes, %s(%d) not held",
+                 pi->comm, (int)pid);
+        return;
+    }
+    log_info("review: %s(%d) held until decision (%ds)", pi->comm, (int)pid,
+             g_cfg->review_timeout);
+}
+
+void review_expire(time_t now)
+{
+    struct held_entry h;
+    while (take_held(NULL, now - g_cfg->review_timeout, &h) == 0)
+        decide_by_timeout(&h);
 }
 
 
@@ -85,4 +159,85 @@ static void load_proc(const struct eg_conn_entry *e, struct eg_proc_info *pi)
     snprintf(pi->exe, sizeof(pi->exe), "%s", e->exe);
     snprintf(pi->cmdline, sizeof(pi->cmdline), "%s", e->proc.cmdline);
     snprintf(pi->cwd, sizeof(pi->cwd), "%s", e->proc.cwd);
+}
+
+/**
+ * 보류 목록에서 항목 하나를 꺼내 out에 복사
+ * key가 있으면 같은 키, 없으면 expired_before 이전에 보류한 항목
+ * 반환값: 꺼내면 0, 없으면 -1
+ */
+static int take_held(const struct eg_cache_key *key, time_t expired_before,
+                     struct held_entry *out)
+{
+    int found = -1;
+    pthread_mutex_lock(&g_lock);
+    for (int i = 0; i < g_n_held; i++) {
+        int match = key != NULL
+            ? memcmp(&g_held[i].key, key, sizeof(*key)) == 0
+            : g_held[i].since <= expired_before;
+        if (!match)
+            continue;
+        *out = g_held[i];
+        g_held[i] = g_held[--g_n_held]; // 마지막 항목으로 빈자리 채움
+        found = 0;
+        break;
+    }
+    pthread_mutex_unlock(&g_lock);
+    return found;
+}
+
+/**
+ * 보류한 프로세스에 결정 반영
+ * BLOCK이면 차단 요청 후 멈춘 상태 그대로 대응기가 kill (dry-run은 재개)
+ * blocked_inode는 이미 차단 요청한 연결, 같은 연결이면 다시 요청하지 않음
+ */
+static void release_held(const struct held_entry *h, enum eg_verdict v,
+                         const char *reason, unsigned long blocked_inode)
+{
+    int blocked = 0;
+    if (v == EG_VERDICT_BLOCK) {
+        blocked = h->conn.inode == blocked_inode ||
+                  engine_submit_block(&h->conn, &h->proc, reason) == 0;
+    }
+    engine_release(h->pid, !blocked || g_dry_run);
+}
+
+// 같은 키로 보류 중인 프로세스 모두에 결정 반영
+static void resolve_key(const struct eg_cache_key *key, enum eg_verdict v,
+                        const char *reason, unsigned long blocked_inode)
+{
+    struct held_entry h;
+    while (take_held(key, 0, &h) == 0)
+        release_held(&h, v, reason, blocked_inode);
+}
+
+/**
+ * 시간 안에 결정이 없으면 review_default 판정을 저장하고 같은 키 전체에 반영
+ * 그 사이 결정이 저장됐으면 저장된 판정을 따름
+ */
+static void decide_by_timeout(const struct held_entry *h)
+{
+    struct eg_judgement j;
+    int cached = verdict_cache_lookup(&h->key, &j) == 0;
+    if (cached && j.verdict != EG_VERDICT_REVIEW) {
+        release_held(h, j.verdict, j.reason, 0);
+        return;
+    }
+    if (!cached)
+        memset(&j, 0, sizeof(j)); // 캐시에서 밀려난 경우
+
+    enum eg_verdict v = g_cfg->review_block ? EG_VERDICT_BLOCK
+                                            : EG_VERDICT_ALLOW;
+    j.verdict = v;
+    j.confidence = 1.0;
+    j.downgraded = 0;
+    snprintf(j.source, sizeof(j.source), "timeout");
+    snprintf(j.reason, sizeof(j.reason), "No decision within %ds, %s.",
+             g_cfg->review_timeout,
+             v == EG_VERDICT_BLOCK ? "blocked" : "allowed");
+
+    verdict_cache_store(&h->key, &j);
+    event_judgement(&h->conn, &h->proc, &j);
+    release_held(h, v, j.reason, 0);
+    resolve_key(&h->key, v, j.reason, 0);
 }

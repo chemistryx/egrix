@@ -15,6 +15,7 @@
 #define EG_DEFAULT_POLICY_FILE "conf/policy.conf"
 #define EG_DEFAULT_BLOCK_TIMEOUT 3600
 #define EG_DEFAULT_LLM_THRESHOLD 0.8
+#define EG_DEFAULT_REVIEW_TIMEOUT 60
 #define EG_DEFAULT_WEB_ADDR "127.0.0.1"
 #define EG_DEFAULT_WEB_PORT 7749
 #define EG_DEFAULT_WEB_ROOT "ui/dist"
@@ -23,12 +24,21 @@
 #define EG_WEB_USER_LEN 64
 #define EG_WEB_PASSWORD_LEN 128
 
+// 프로세스 일시정지(SIGSTOP) 범위
+enum eg_hold_mode {
+    EG_HOLD_NO,
+    EG_HOLD_REVIEW, // REVIEW 판정부터 사용자 결정까지
+    EG_HOLD_ALL, // LLM 판정 대기(PENDING)부터 사용자 결정까지
+};
+
 struct eg_config {
     int daemon; // 백그라운드 실행 여부 (dry-run 제외)
     char pid_file[PATH_MAX]; // 중복 실행 방지 잠금 파일 (dry-run 제외)
     char policy_file[PATH_MAX];
     int block_timeout; // nft 차단 유지 시간 (초)
-    int hold_pending; // LLM 판정 동안 프로세스 일시정지(SIGSTOP) 여부
+    enum eg_hold_mode hold;
+    int review_timeout; // 사용자 결정을 기다리는 시간 (초)
+    int review_block; // 시간 안에 결정이 없으면 1: 차단, 0: 허용
     char api_key_file[PATH_MAX]; // OpenAI API 키 파일, 비어 있으면 LLM 미사용
     double llm_threshold; // LLM block을 실제 차단으로 실행하는 최소 confidence
     char web_addr[EG_ADDR_LEN]; // 대시보드 수신 주소, 루프백 외에는 외부 노출

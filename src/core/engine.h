@@ -21,7 +21,7 @@ struct eg_judge_req {
     struct eg_conn conn;
     struct eg_proc_info proc;
     struct eg_cache_key key; // 판정 완료 시 캐시 갱신용
-    pid_t held_pid; // hold_pending으로 SIGSTOP한 pid, 보류하지 않았으면 0
+    pid_t held_pid; // hold all로 SIGSTOP한 pid, 보류하지 않았으면 0
 };
 
 struct eg_block_req {
@@ -45,7 +45,7 @@ int engine_stop(void);
 
 /**
  * 판정 큐에 추가, 가득 찼으면 -1
- * hold_pending이면 추가 전에 프로세스 SIGSTOP (판정 후 재개 또는 종료)
+ * hold all이면 추가 전에 프로세스 SIGSTOP (판정 후 재개, 종료 또는 REVIEW 보류)
  */
 int engine_submit_judge(const struct eg_conn *c, const struct eg_proc_info *pi,
                         const struct eg_cache_key *key);
@@ -53,5 +53,14 @@ int engine_submit_judge(const struct eg_conn *c, const struct eg_proc_info *pi,
 // 차단 큐에 추가, 가득 찼으면 -1
 int engine_submit_block(const struct eg_conn *c, const struct eg_proc_info *pi,
                         const char *reason);
+
+/**
+ * pid를 SIGSTOP 후 보류 목록에 기록 (종료 시 engine_stop이 일괄 재개)
+ * 반환값: 보류한 pid, 대상 제외/이미 보류 중/실패 시 0
+ */
+pid_t engine_hold(pid_t pid);
+
+// 보류 목록에서 제거, resume이면 SIGCONT로 재개, pid가 0이면 무시
+void engine_release(pid_t pid, int resume);
 
 #endif // EGRIX_ENGINE_H

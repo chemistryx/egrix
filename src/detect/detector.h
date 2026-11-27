@@ -31,7 +31,7 @@ enum eg_verdict {
  */
 struct eg_judgement {
     enum eg_verdict verdict;
-    char source[EG_SOURCE_LEN]; // "rule", "LLM", "LLM(cached)"
+    char source[EG_SOURCE_LEN]; // "rule", "LLM", "user", "LLM(cached)" 등
     double confidence;
     int downgraded; // LLM block이 임계값 미만이라 REVIEW로 강등되면 1
     char category[EG_CATEGORY_LEN]; // reverse_shell, c2, dropper 등
