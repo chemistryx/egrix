@@ -1,0 +1,87 @@
+@use "@/styles/mixins" as *;
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  @include button-base;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+}
+
+.btn-sm {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.btn-icon {
+  width: 32px;
+  padding: 0;
+
+  &.btn-sm {
+    width: 26px;
+  }
+}
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+
+  &:hover:not(:disabled) {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+  }
+}
+
+.btn-secondary {
+  background: var(--panel);
+  border-color: var(--border);
+  color: var(--text);
+
+  &:hover:not(:disabled) {
+    background: var(--bg);
+  }
+}
+
+.btn-danger {
+  background: var(--panel);
+  border-color: var(--block);
+  color: var(--block);
+
+  &:hover:not(:disabled) {
+    background: var(--block-bg);
+  }
+}
+
+.btn-danger-solid {
+  background: var(--block);
+  border-color: var(--block);
+  color: #ffffff;
+
+  &:hover:not(:disabled) {
+    background: var(--block-hover);
+    border-color: var(--block-hover);
+  }
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--muted);
+
+  &:hover:not(:disabled) {
+    background: var(--subtle);
+  }
+}

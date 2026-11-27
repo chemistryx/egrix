@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet } from "react-router";
+import { Button } from "@/components/common/Button";
 import { Icon } from "@/components/common/Icon";
 import { useLiveState } from "@/hooks/live";
 import { usePopover } from "@/hooks/popover";
@@ -31,7 +32,7 @@ export function AppLayout() {
         <div className="banner" role="alert">
           <Icon name="alert" />
           Connection lost. Reconnecting...
-          <button type="button" onClick={reconnect}>Reconnect</button>
+          <Button size="sm" onClick={reconnect}>Reconnect</Button>
         </div>
       )}
       <Outlet />
@@ -55,11 +56,11 @@ function Account() {
     return null;
   return (
     <div className="account" ref={menu.ref}>
-      <button type="button" className="account-button" aria-haspopup="true"
+      <Button variant="ghost" className="account-button" aria-haspopup="true"
               aria-expanded={menu.open} onClick={menu.toggle}>
         <span>{user}</span>
         <Icon name="chevron" />
-      </button>
+      </Button>
       {menu.open && (
         <div className="account-menu">
           <div className="who">

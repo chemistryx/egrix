@@ -6,27 +6,6 @@
   align-items: center;
   gap: 8px;
   margin-left: auto;
-
-  button {
-    padding: 6px 14px;
-    @include panel;
-    color: var(--text);
-    @include button-base;
-    font-size: 13px;
-
-    &:hover {
-      background: var(--bg);
-    }
-  }
-
-  .icon-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    padding: 6px 0;
-    color: var(--muted);
-  }
 }
 
 .filter-error {

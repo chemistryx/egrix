@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
+import { Button } from "@/components/common/Button";
 import { Icon } from "@/components/common/Icon";
 import { EventRow } from "@/components/events/EventRow";
 import { toggleId } from "@/components/table/ExpandableRow";
@@ -201,12 +202,11 @@ export function Events() {
                    placeholder="Filter, e.g. tag == BLOCK && dport == 4444"
                    value={input} onChange={(e) => setInput(e.target.value)} />
           </label>
-          <button type="submit">Apply</button>
-          <button type="button" className="icon-button"
-                  aria-label="Filter syntax" aria-expanded={syntax.open}
-                  onClick={syntax.toggle}>
+          <Button type="submit" variant="primary">Apply</Button>
+          <Button variant="ghost" iconOnly aria-label="Filter syntax"
+                  aria-expanded={syntax.open} onClick={syntax.toggle}>
             <Icon name="help" />
-          </button>
+          </Button>
           {syntax.open && <SyntaxHelp />}
         </form>
       </div>

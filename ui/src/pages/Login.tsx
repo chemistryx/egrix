@@ -1,4 +1,5 @@
 import { useSearchParams } from "react-router";
+import { Button } from "@/components/common/Button";
 import "./Login.scss";
 
 const ERRORS: Record<string, string> = {
@@ -25,7 +26,7 @@ export function Login() {
       <input id="password" name="password" type="password"
              autoComplete="current-password" required />
 
-      <button type="submit">Sign in</button>
+      <Button type="submit" variant="primary">Sign in</Button>
     </form>
   );
 }

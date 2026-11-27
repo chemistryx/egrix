@@ -42,22 +42,14 @@ nav {
   margin-left: auto;
 }
 
-.account-button {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-  border: none;
-  border-radius: 6px;
-  background: var(--panel);
+.account-button.btn {
+  padding: 0 8px;
   color: var(--text);
-  @include button-base;
 
   .icon-chevron {
     transform: rotate(90deg);
   }
 
-  &:hover,
   &[aria-expanded="true"] {
     background: var(--subtle);
   }
@@ -110,16 +102,8 @@ $banner-text: #7a4d06;
   color: $banner-text;
   font-weight: 500;
 
-  button {
+  .btn {
     margin-left: auto;
-    padding: 4px 12px;
-    border: 1px solid #e0c48c;
-    border-radius: 6px;
-    background: var(--panel);
-    color: $banner-text;
-    @include button-base;
-    font-size: 13px;
-    font-weight: 400;
   }
 }
 

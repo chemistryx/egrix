@@ -25,15 +25,9 @@
     font: inherit;
   }
 
-  button {
+  .btn {
     width: 100%;
-    padding: 9px;
-    border: none;
-    border-radius: 6px;
-    background: var(--accent);
-    color: #ffffff;
-    @include button-base;
-    font-weight: 500;
+    height: 36px;
   }
 
   .error {
