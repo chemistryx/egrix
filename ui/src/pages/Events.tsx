@@ -16,10 +16,12 @@ const VALIDATE_DELAY_MS = 300;
 
 const PRESETS: [string, string][] = [
   ["All", ""],
-  ["Important", "tag != ALLOW && tag != PENDING"],
-  ["Blocked", "tag == BLOCK || tag == ACTION"],
+  ["Block", "tag == BLOCK"],
   ["Review", "tag == REVIEW"],
-  ["Errors", "tag == ERROR"],
+  ["Allow", "tag == ALLOW"],
+  ["Pending", "tag == PENDING"],
+  ["Action", "tag == ACTION"],
+  ["Error", "tag == ERROR"],
 ];
 
 interface Row {

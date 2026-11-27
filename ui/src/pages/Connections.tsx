@@ -11,7 +11,6 @@ const AGE_REFRESH_MS = 30000; // Open for를 다시 그리는 간격
 
 const CHIPS: [Verdict | "", string][] = [
   ["", "All"],
-  ["BLOCK", "Block"],
   ["REVIEW", "Review"],
   ["PENDING", "Pending"],
   ["ALLOW", "Allow"],
