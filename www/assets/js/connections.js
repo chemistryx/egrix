@@ -1,14 +1,12 @@
 import { connectStream, setText, setUptime } from "./common.js";
-import { ConnTable, sortConnections } from "./conntable.js";
+import { ConnStore, ConnTable, sortConnections } from "./conntable.js";
 
 const AGE_REFRESH_MS = 30000; // Open for를 다시 그리는 간격
 
-const conns = new Map(); // id -> 연결 항목, 스트림의 connections 메시지로 갱신
 const table = new ConnTable(document.getElementById("conn-rows"), true);
 const chips = document.querySelectorAll("#verdict-chips button");
 const search = document.getElementById("search");
 let verdict = ""; // 선택한 판정 칩, ""이면 전체
-let renderPending = false;
 
 // 검색어가 프로세스, 사용자, 목적지, 실행 파일 중 하나에 들어 있으면 true
 function matches(conn, query) {
@@ -29,7 +27,7 @@ function renderChips(list) {
 }
 
 function render() {
-  const list = [...conns.values()];
+  const list = store.list();
   const query = search.value.trim().toLowerCase();
   const shown = sortConnections(list).filter((c) => {
     if (verdict && c.verdict !== verdict)
@@ -47,25 +45,7 @@ function render() {
     setText("list-end", "");
 }
 
-// 처음 동기화처럼 연달아 오는 변경은 다음 화면 갱신 때 한 번에 그림
-function scheduleRender() {
-  if (renderPending)
-    return;
-  renderPending = true;
-  requestAnimationFrame(() => {
-    renderPending = false;
-    render();
-  });
-}
-
-// connections 메시지 반영 (added, modified는 덮어쓰기, removed는 삭제)
-function applyConnChange(change) {
-  if (change.type === "removed")
-    conns.delete(change.id);
-  else
-    conns.set(change.conn.id, change.conn);
-  scheduleRender();
-}
+const store = new ConnStore(render);
 
 /**
  * /api/stream으로 연결 표 전체와 이후 변경을 받음
@@ -74,12 +54,9 @@ function applyConnChange(change) {
 function start() {
   const stream = connectStream("/api/stream", {
     status: (data) => setUptime(data.uptime_sec),
-    connections: applyConnChange,
+    connections: (change) => store.apply(change),
   }, start);
-  stream.onopen = () => {
-    conns.clear();
-    scheduleRender(); // 연결이 하나도 없어도 표 갱신
-  };
+  stream.onopen = () => store.clear();
 }
 
 for (const chip of chips) {
@@ -90,5 +67,5 @@ for (const chip of chips) {
 }
 search.addEventListener("input", render);
 
-setInterval(scheduleRender, AGE_REFRESH_MS);
+setInterval(() => store.renderSoon(), AGE_REFRESH_MS);
 start();

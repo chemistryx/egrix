@@ -1,5 +1,6 @@
 import {
   connectStream, eventRow, getJson, scheduleRetry, setText, setUptime,
+  setupPopover,
 } from "./common.js";
 
 const PAGE_SIZE = 100;
@@ -209,29 +210,6 @@ function setupFilter() {
   }
 }
 
-// ? 버튼으로 문법 도움말 열고 닫기, 바깥 클릭이나 Esc로 닫기
-function setupSyntaxHelp() {
-  const button = document.getElementById("syntax-button");
-  const popover = document.getElementById("syntax");
-  const setOpen = (open) => {
-    popover.hidden = !open;
-    button.setAttribute("aria-expanded", String(open));
-  };
-
-  button.addEventListener("click", (e) => {
-    e.stopPropagation();
-    setOpen(popover.hidden);
-  });
-  document.addEventListener("click", (e) => {
-    if (!popover.contains(e.target))
-      setOpen(false);
-  });
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape")
-      setOpen(false);
-  });
-}
-
 // 표 끝이 화면에 들어오면 이전 기록 이어 붙이기 (무한 스크롤)
 function setupInfiniteScroll() {
   const observer = new IntersectionObserver((entries) => {
@@ -242,6 +220,7 @@ function setupInfiniteScroll() {
 }
 
 setupFilter();
-setupSyntaxHelp();
+setupPopover(document.getElementById("syntax-button"),
+             document.getElementById("syntax"));
 setupInfiniteScroll();
 reload();

@@ -1,10 +1,10 @@
 import {
-  connectStream, getJson, scheduleRetry, setText, setUptime,
+  connectStream, el, getJson, scheduleRetry, setText, setUptime,
 } from "./common.js";
 import {
   MinuteStats, drawActivity, drawSparkline, setupActivityTooltip,
 } from "./charts.js";
-import { ConnTable, sortConnections } from "./conntable.js";
+import { ConnStore, ConnTable, sortConnections } from "./conntable.js";
 
 const MAX_CONNS = 10; // 메인에 보여 주는 연결 수
 const MAX_ATTENTION = 20; // Needs attention 목록 길이
@@ -12,9 +12,11 @@ const ATTENTION_FILTER = "tag == BLOCK || tag == REVIEW";
 const AGE_REFRESH_MS = 30000; // Open for, 분 경계 다시 그리는 간격
 
 const stats = new MinuteStats();
-const conns = new Map(); // id -> 연결 항목, 스트림의 connections 메시지로 갱신
 const table = new ConnTable(document.getElementById("conn-rows"), false);
-let renderPending = false;
+const store = new ConnStore(() => {
+  renderConnections();
+  renderStats();
+});
 
 // 수치 카드, 추이 그래프, Activity 차트
 function renderStats() {
@@ -37,7 +39,7 @@ function renderStats() {
 
 // 위험도 순으로 MAX_CONNS개만 표시, 카드와 통계에는 전체 개수
 function renderConnections() {
-  const list = [...conns.values()];
+  const list = store.list();
   const pending = list.filter((c) => c.verdict === "PENDING").length;
   table.render(sortConnections(list).slice(0, MAX_CONNS), list);
 
@@ -48,58 +50,17 @@ function renderConnections() {
   stats.setConns(list.length, pending);
 }
 
-// connections 메시지 반영 (added, modified는 덮어쓰기, removed는 삭제)
-function applyConnChange(change) {
-  if (change.type === "removed")
-    conns.delete(change.id);
-  else
-    conns.set(change.conn.id, change.conn);
-  scheduleRender();
-}
-
-// 처음 동기화처럼 연달아 오는 변경은 다음 화면 갱신 때 한 번에 그림
-function scheduleRender() {
-  if (renderPending)
-    return;
-  renderPending = true;
-  requestAnimationFrame(() => {
-    renderPending = false;
-    renderConnections();
-    renderStats();
-  });
-}
-
 // Needs attention 항목: 판정, 프로세스, 목적지, 시각 / 판정 이유
 function attentionItem(ev) {
-  const badge = document.createElement("span");
-  badge.className = `badge v-${ev.tag.toLowerCase()}`;
-  badge.textContent = ev.tag;
-
-  const head = document.createElement("div");
-  head.className = "line";
-  const proc = document.createElement("strong");
-  proc.textContent = ev.process;
-  const dest = document.createElement("span");
-  dest.className = "mono muted";
-  dest.textContent = ev.remote;
-  const time = document.createElement("span");
-  time.className = "time";
-  time.textContent = ev.time.slice(11, 19);
-  head.append(proc, dest, time);
-
-  const reason = document.createElement("div");
-  reason.className = "reason";
-  reason.textContent = ev.reason || ev.message;
-  reason.title = reason.textContent;
-
-  const body = document.createElement("div");
-  body.className = "body";
-  body.append(head, reason);
-
-  const item = document.createElement("div");
-  item.className = "attention-item";
-  item.append(badge, body);
-  return item;
+  const reason = ev.reason || ev.message;
+  return el("div", { class: "attention-item" },
+            el("span", { class: `badge v-${ev.tag.toLowerCase()}` }, ev.tag),
+            el("div", { class: "body" },
+               el("div", { class: "line" },
+                  el("strong", {}, ev.process),
+                  el("span", { class: "mono muted" }, ev.remote),
+                  el("span", { class: "time" }, ev.time.slice(11, 19))),
+               el("div", { class: "reason", title: reason }, reason)));
 }
 
 function addAttention(ev) {
@@ -155,13 +116,10 @@ async function start() {
 
   const stream = connectStream(`/api/stream?since=${lastId}`, {
     status: (data) => setUptime(data.uptime_sec),
-    connections: applyConnChange,
+    connections: (change) => store.apply(change),
     events: onEvent,
   }, start);
-  stream.onopen = () => {
-    conns.clear();
-    scheduleRender(); // 연결이 하나도 없어도 표 갱신
-  };
+  stream.onopen = () => store.clear();
 }
 
 const link = document.getElementById("attention-link");
@@ -172,5 +130,5 @@ setupActivityTooltip(document.querySelector(".chart"),
                      () => stats.minutes);
 
 // 이벤트가 없어도 Open for와 분 경계가 흐르도록 주기적으로 다시 그림
-setInterval(scheduleRender, AGE_REFRESH_MS);
+setInterval(() => store.renderSoon(), AGE_REFRESH_MS);
 start();

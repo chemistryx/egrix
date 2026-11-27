@@ -26,6 +26,43 @@ export function setText(id, value) {
 }
 
 /**
+ * 태그, 속성, 자식으로 요소 생성 (문자열 자식은 텍스트 노드)
+ * 감시 대상이 정한 값도 텍스트로만 들어가므로 XSS 걱정 없음
+ */
+export function el(tag, attrs, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attrs))
+    node.setAttribute(name, value);
+  node.append(...children);
+  return node;
+}
+
+/**
+ * button으로 panel을 열고 닫음, 바깥을 누르거나 Esc를 누르면 닫힘
+ * 반환값: 열림 상태를 바꾸는 함수 setOpen(open)
+ */
+export function setupPopover(button, panel) {
+  const setOpen = (open) => {
+    panel.hidden = !open;
+    button.setAttribute("aria-expanded", String(open));
+  };
+
+  button.addEventListener("click", (e) => {
+    e.stopPropagation();
+    setOpen(panel.hidden);
+  });
+  document.addEventListener("click", (e) => {
+    if (!panel.contains(e.target))
+      setOpen(false);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape")
+      setOpen(false);
+  });
+  return setOpen;
+}
+
+/**
  * API 응답 JSON 반환
  * 401이면 세션이 없거나 만료된 것이므로 로그인 화면으로 이동
  */

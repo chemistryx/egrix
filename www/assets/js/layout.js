@@ -1,6 +1,6 @@
 // 모든 화면 공통 헤더(<egrix-header active="...">)와 푸터(<egrix-footer>)
 
-import { getJson } from "./common.js";
+import { el, getJson, setupPopover } from "./common.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -9,15 +9,6 @@ const TABS = [
   ["connections", "Connections", "/connections.html"],
   ["events", "Events", "/events.html"],
 ];
-
-// 태그, 속성, 자식(문자열은 텍스트)으로 요소 생성
-function el(tag, attrs, ...children) {
-  const node = document.createElement(tag);
-  for (const [name, value] of Object.entries(attrs))
-    node.setAttribute(name, value);
-  node.append(...children);
-  return node;
-}
 
 // 선 아이콘, paths는 SVG path d 목록
 function icon(paths, size) {
@@ -80,28 +71,8 @@ class EgrixHeader extends HTMLElement {
                        el("span", {}, "Signed in as"), this.menuUser),
                     signOut);
 
-    button.addEventListener("click", (e) => {
-      e.stopPropagation();
-      this.setMenuOpen(menu.hidden);
-    });
-    // 메뉴 밖을 누르거나 Esc를 누르면 닫기
-    document.addEventListener("click", (e) => {
-      if (!menu.contains(e.target))
-        this.setMenuOpen(false);
-    });
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape")
-        this.setMenuOpen(false);
-    });
-
-    this.menu = menu;
-    this.menuButton = button;
+    setupPopover(button, menu);
     return el("div", { class: "account", hidden: "" }, button, menu);
-  }
-
-  setMenuOpen(open) {
-    this.menu.hidden = !open;
-    this.menuButton.setAttribute("aria-expanded", String(open));
   }
 
   buildBanner() {

@@ -1,7 +1,7 @@
 // 연결 표 공통 (메인의 연결 10개, Connections 페이지)
 
 import {
-  badgeCell, cell, detailRow, makeExpandable, markRow,
+  badgeCell, cell, detailRow, el, makeExpandable, markRow,
 } from "./common.js";
 
 // 위험한 판정이 위로 오도록 정렬 순서
@@ -38,18 +38,53 @@ function confidenceCell(conn) {
   }
 
   // 막대 색은 판정별 CSS 클래스 (.conf-block 등)
-  const fill = document.createElement("span");
-  fill.className = `conf-${conn.verdict.toLowerCase()}`;
+  const fill = el("span", { class: `conf-${conn.verdict.toLowerCase()}` });
   fill.style.width = `${Math.round(conn.confidence * 100)}%`;
-  const bar = document.createElement("span");
-  bar.className = "conf-bar";
-  bar.appendChild(fill);
-
-  const box = document.createElement("div");
-  box.className = "conf";
-  box.append(bar, conn.confidence.toFixed(2));
-  td.appendChild(box);
+  td.appendChild(el("div", { class: "conf" },
+                    el("span", { class: "conf-bar" }, fill),
+                    conn.confidence.toFixed(2)));
   return td;
+}
+
+/**
+ * 스트림의 connections 메시지로 유지하는 현재 연결 목록
+ * 처음 동기화처럼 연달아 오는 변경은 다음 화면 갱신 때 render 한 번으로 그림
+ */
+export class ConnStore {
+  constructor(render) {
+    this.conns = new Map(); // id -> 연결 항목
+    this.render = render;
+    this.pending = false;
+  }
+
+  // added, modified는 덮어쓰기, removed는 삭제
+  apply(change) {
+    if (change.type === "removed")
+      this.conns.delete(change.id);
+    else
+      this.conns.set(change.conn.id, change.conn);
+    this.renderSoon();
+  }
+
+  // 스트림이 (다시) 열리면 전체를 새로 받으므로 비움
+  clear() {
+    this.conns.clear();
+    this.renderSoon(); // 연결이 하나도 없어도 표 갱신
+  }
+
+  list() {
+    return [...this.conns.values()];
+  }
+
+  renderSoon() {
+    if (this.pending)
+      return;
+    this.pending = true;
+    requestAnimationFrame(() => {
+      this.pending = false;
+      this.render();
+    });
+  }
 }
 
 /**
