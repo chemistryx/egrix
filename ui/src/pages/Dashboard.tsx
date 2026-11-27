@@ -1,12 +1,9 @@
-import { useReducer, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import { Link } from "react-router";
 import { ActivityChart } from "@/components/charts/ActivityChart";
 import { SparklineChart } from "@/components/charts/SparklineChart";
 import { Badge } from "@/components/common/Badge";
 import { ConnectionTable } from "@/components/connections/ConnectionTable";
-import { ReviewActions } from "@/components/connections/ReviewActions";
-import { useConnectionStore } from "@/hooks/connectionStore";
-import { useLive } from "@/hooks/live";
 import { useNow } from "@/hooks/now";
 import { classes } from "@/lib/classes";
 import { api, withQuery } from "@/lib/client";
@@ -15,9 +12,8 @@ import { eventTime } from "@/lib/format";
 import {
   INITIAL_STATS, series, statsReducer, statsWindow, sum,
 } from "@/lib/stats";
-import type {
-  ConnectionChange, EgrixEvent, EventPage, Minute,
-} from "@/types/api";
+import { subscribeAfter, useLive } from "@/stores/live";
+import type { EgrixEvent, EventPage, Minute } from "@/types/api";
 import "./Dashboard.scss";
 
 const MAX_CONNECTIONS = 8;
@@ -28,40 +24,48 @@ const AGE_REFRESH_MS = 30000; // Open for, 분 경계 다시 그리는 간격
 const ATTENTION_LINK = withQuery("/events", { filter: ATTENTION_FILTER });
 
 export function Dashboard() {
-  const store = useConnectionStore();
+  const connections = useLive((s) => s.connections);
+  const fresh = useLive((s) => s.fresh);
+  const synced = useLive((s) => s.synced);
+  const epoch = useLive((s) => s.epoch);
   const now = useNow(AGE_REFRESH_MS);
   const [stats, dispatch] = useReducer(statsReducer, INITIAL_STATS);
   const [attention, setAttention] = useState<EgrixEvent[] | null>(null);
-  const [synced, setSynced] = useState(false);
 
-  useLive(async ({ signal, stream }) => {
-    const page = await api.get<EventPage>("/api/events", {
-      params: { limit: MAX_ATTENTION, filter: ATTENTION_FILTER }, signal,
-    });
-    const body = await api.get<{ minutes: Minute[] }>("/api/stats",
-                                                      { signal });
-    if (signal.aborted)
+  /**
+   * 스트림이 (다시) 열리면 Needs attention과 통계를 새로 조회
+   * 조회 중에 도착한 이벤트는 모아 두었다가 조회 결과 이후 것만 반영
+   */
+  useEffect(() => {
+    if (epoch === 0)
       return;
+    const controller = new AbortController();
 
-    setAttention(page.events);
-    dispatch({ type: "load", minutes: body.minutes, loadedAt: Date.now() });
-
-    // 재접속마다 연결 표 전체를 다시 받으므로 열릴 때 비움
-    stream(withQuery("/api/stream", { since: page.last_id }), {
-      connections: (change: ConnectionChange) => store.apply(change),
-      events: (ev: EgrixEvent) => {
-        dispatch({ type: "event", tag: ev.tag, time: ev.time });
-        if (ev.tag === "BLOCK" || ev.tag === "REVIEW")
-          setAttention((list) => [ev, ...(list ?? [])]
-            .slice(0, MAX_ATTENTION));
-      },
-    }, () => {
-      store.clear();
-      setSynced(true);
+    const load = async () => {
+      const { signal } = controller;
+      const [page, body] = await Promise.all([
+        api.get<EventPage>("/api/events", {
+          params: { limit: MAX_ATTENTION, filter: ATTENTION_FILTER }, signal,
+        }),
+        api.get<{ minutes: Minute[] }>("/api/stats", { signal }),
+      ]);
+      setAttention(page.events);
+      dispatch({ type: "load", minutes: body.minutes, loadedAt: Date.now() });
+      return page.last_id;
+    };
+    const unsubscribe = subscribeAfter(load, (ev) => {
+      dispatch({ type: "event", tag: ev.tag, time: ev.time });
+      if (ev.tag === "BLOCK" || ev.tag === "REVIEW")
+        setAttention((list) => [ev, ...(list ?? [])].slice(0, MAX_ATTENTION));
     });
-  }, []);
 
-  const list = store.list;
+    return () => {
+      controller.abort();
+      unsubscribe();
+    };
+  }, [epoch]);
+
+  const list = Object.values(connections);
   const pending = list.filter((c) => c.verdict === "PENDING").length;
   const minutes = statsWindow(stats, now);
 
@@ -115,8 +119,8 @@ export function Dashboard() {
           <div className="attention-list">
             {(attention ?? []).map((ev) => (
               <AttentionItem key={ev.id} ev={ev}
-                             reviewable={ev.tag === "REVIEW" &&
-                                         reviewing.has(ev.conn_id)} />
+                             awaiting={ev.tag === "REVIEW" &&
+                                       reviewing.has(ev.conn_id)} />
             ))}
           </div>
           <p className="list-end">
@@ -134,7 +138,7 @@ export function Dashboard() {
         </div>
         <ConnectionTable
           connections={sortConnections(list).slice(0, MAX_CONNECTIONS)}
-          withUser={false} isFresh={store.isFresh} now={now}
+          withUser={false} fresh={fresh} now={now}
           empty={synced ? "No outbound connections." : "Loading..."} />
       </section>
     </main>
@@ -157,9 +161,9 @@ function Card({ title, period, value, values, variant }: {
   );
 }
 
-function AttentionItem({ ev, reviewable }: {
+function AttentionItem({ ev, awaiting }: {
   ev: EgrixEvent;
-  reviewable: boolean;
+  awaiting: boolean;
 }) {
   const reason = ev.reason || ev.message;
   return (
@@ -172,7 +176,7 @@ function AttentionItem({ ev, reviewable }: {
           <span className="time">{eventTime(ev.time, false)}</span>
         </div>
         <div className="reason" title={reason}>{reason}</div>
-        {reviewable && <ReviewActions connId={ev.conn_id} compact />}
+        {awaiting && <div className="awaiting">Awaiting decision</div>}
       </div>
     </div>
   );

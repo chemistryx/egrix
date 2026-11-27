@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { Icon } from "@/components/common/Icon";
 import { ConnectionTable } from "@/components/connections/ConnectionTable";
-import { useConnectionStore } from "@/hooks/connectionStore";
-import { useLive } from "@/hooks/live";
 import { useNow } from "@/hooks/now";
 import { sortConnections } from "@/lib/connections";
-import type { Connection, ConnectionChange, Verdict } from "@/types/api";
+import { useLive } from "@/stores/live";
+import type { Connection, Verdict } from "@/types/api";
 
 const AGE_REFRESH_MS = 30000; // Open for를 다시 그리는 간격
 
@@ -22,23 +21,14 @@ function matches(conn: Connection, query: string): boolean {
 }
 
 export function Connections() {
-  const store = useConnectionStore();
+  const connections = useLive((s) => s.connections);
+  const fresh = useLive((s) => s.fresh);
+  const synced = useLive((s) => s.synced);
   const now = useNow(AGE_REFRESH_MS);
   const [verdict, setVerdict] = useState<Verdict | "">("");
   const [search, setSearch] = useState("");
-  const [synced, setSynced] = useState(false);
 
-  // 재접속마다 전체를 다시 받으므로 열릴 때 비움
-  useLive(async ({ stream }) => {
-    stream("/api/stream", {
-      connections: (change: ConnectionChange) => store.apply(change),
-    }, () => {
-      store.clear();
-      setSynced(true);
-    });
-  }, []);
-
-  const list = store.list;
+  const list = Object.values(connections);
   const query = search.trim().toLowerCase();
   const shown = sortConnections(list).filter((c) => {
     if (verdict && c.verdict !== verdict)
@@ -77,8 +67,8 @@ export function Connections() {
       </div>
 
       <section className="table-card">
-        <ConnectionTable connections={shown} withUser isFresh={store.isFresh}
-                         now={now} empty={empty} />
+        <ConnectionTable connections={shown} withUser fresh={fresh} now={now}
+                         empty={empty} />
       </section>
     </main>
   );

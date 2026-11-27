@@ -4,10 +4,10 @@ import { Button } from "@/components/common/Button";
 import { Icon } from "@/components/common/Icon";
 import { EventRow } from "@/components/events/EventRow";
 import { toggleId } from "@/components/table/ExpandableRow";
-import { useLive } from "@/hooks/live";
 import { usePopover } from "@/hooks/popover";
 import { classes } from "@/lib/classes";
 import { ApiError, api, withQuery } from "@/lib/client";
+import { parseMessage, subscribeAfter, useLive } from "@/stores/live";
 import type { EgrixEvent, EventPage } from "@/types/api";
 import "./Events.scss";
 
@@ -33,6 +33,7 @@ type FilterState = "" | "valid" | "invalid";
 
 export function Events() {
   const [params, setParams] = useSearchParams();
+  const epoch = useLive((s) => s.epoch);
   const filter = params.get("filter") ?? "";
 
   const [input, setInput] = useState(filter);
@@ -45,48 +46,83 @@ export function Events() {
   const [loaded, setLoaded] = useState(false);
   const [blocked, setBlocked] = useState(false); // 필터 문법 오류로 조회 불가
 
-  const generation = useRef(0); // 필터를 바꾸면 증가, 이전 필터의 늦은 응답 무시용
+  const generation = useRef(0); // 이전 조회의 늦은 응답 무시용
   const loadingOlder = useRef(false);
   const validateSeq = useRef(0); // 늦게 도착한 검사 결과 무시용
   const listEnd = useRef<HTMLParagraphElement>(null);
   const syntax = usePopover<HTMLFormElement>();
 
-  useLive(async ({ signal, stream }) => {
-    generation.current++;
-    let page: EventPage | null = null;
-    let error = "";
-    try {
-      page = await api.get<EventPage>("/api/events", {
-        params: { limit: PAGE_SIZE, filter }, signal,
-      });
-    } catch (e) {
-      if (!(e instanceof ApiError))
-        throw e;
-      error = e.message;
-    }
-    if (signal.aborted)
+  /**
+   * 필터에 맞는 최신 페이지를 불러온 뒤 그 이후 이벤트를 실시간 수신
+   * 필터가 없으면 앱 전체 스트림, 있으면 서버에서 거른 필터 스트림 사용
+   * 앱 전체 스트림이 다시 열리면(epoch) 처음부터 다시 조회
+   */
+  useEffect(() => {
+    if (epoch === 0)
       return;
+    const controller = new AbortController();
+    let source: EventSource | null = null;
+    const add = (ev: EgrixEvent) => {
+      setRows((list) => [{ ev, fresh: true }, ...list]);
+    };
 
+    // 반환값은 페이지의 마지막 이벤트 id, 실패하면 예외
+    const loadPage = async () => {
+      generation.current++;
+      let page: EventPage;
+      try {
+        page = await api.get<EventPage>("/api/events", {
+          params: { limit: PAGE_SIZE, filter }, signal: controller.signal,
+        });
+      } catch (e) {
+        if (e instanceof ApiError && !controller.signal.aborted)
+          showInvalid(e.message);
+        throw e;
+      }
+      if (controller.signal.aborted)
+        throw new Error("aborted");
+
+      setOpened(new Set());
+      setLoaded(true);
+      setBlocked(false);
+      setRows(page.events.map((ev) => ({ ev, fresh: false })));
+      setHasMore(page.has_more);
+      return page.last_id;
+    };
+
+    if (filter === "") {
+      const unsubscribe = subscribeAfter(loadPage, add);
+      return () => {
+        controller.abort();
+        unsubscribe();
+      };
+    }
+
+    loadPage()
+      .then((lastId) => {
+        source = new EventSource(
+          withQuery("/api/stream", { since: lastId, filter }));
+        source.addEventListener("events", (msg) => {
+          add(parseMessage<EgrixEvent>(msg));
+        });
+      })
+      .catch(() => {});
+    return () => {
+      controller.abort();
+      source?.close();
+    };
+  }, [filter, epoch]);
+
+  // 필터 문법 오류로 조회할 수 없는 상태 표시
+  const showInvalid = (message: string) => {
     setOpened(new Set());
     setLoaded(true);
-    if (page === null) {
-      setFilterState("invalid");
-      setFilterError(error);
-      setRows([]);
-      setHasMore(false);
-      setBlocked(true);
-      return;
-    }
-    setBlocked(false);
-    setRows(page.events.map((ev) => ({ ev, fresh: false })));
-    setHasMore(page.has_more);
-
-    stream(withQuery("/api/stream", { since: page.last_id, filter }), {
-      events: (ev: EgrixEvent) => {
-        setRows((list) => [{ ev, fresh: true }, ...list]);
-      },
-    });
-  }, [filter]);
+    setFilterState("invalid");
+    setFilterError(message);
+    setRows([]);
+    setHasMore(false);
+    setBlocked(true);
+  };
 
   const loadOlder = useCallback(async () => {
     if (loadingOlder.current || !hasMore || rows.length === 0)

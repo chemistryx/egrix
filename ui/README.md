@@ -12,7 +12,8 @@ ui/
     ├── pages/           페이지 (Dashboard, Connections, Events, Login)
     ├── layouts/         공통 레이아웃
     ├── components/      컴포넌트
-    ├── hooks/           실시간 스트림, 연결 목록 상태
+    ├── stores/          실시간 스트림, 연결 목록, 알림 상태
+    ├── hooks/           공통 훅
     ├── lib/             API 요청, 포맷 변환, 통계
     ├── types/           API 응답 타입
     └── styles/          스타일

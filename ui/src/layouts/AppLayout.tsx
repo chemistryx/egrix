@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { NavLink, Outlet } from "react-router";
 import { Button } from "@/components/common/Button";
 import { Icon } from "@/components/common/Icon";
-import { useLiveState } from "@/hooks/live";
+import { Toast, notifyReview } from "@/components/notifications/Toast";
 import { usePopover } from "@/hooks/popover";
-import { api } from "@/lib/client";
 import { formatUptime } from "@/lib/format";
+import {
+  reconnect, startLive, subscribeEvents, useLive,
+} from "@/stores/live";
 import "./AppLayout.scss";
 
 const TABS = [
@@ -15,7 +17,12 @@ const TABS = [
 ] as const;
 
 export function AppLayout() {
-  const { connected, reconnect } = useLiveState();
+  const connected = useLive((s) => s.connected);
+
+  useEffect(() => {
+    startLive();
+    return subscribeEvents(notifyReview);
+  }, []);
 
   return (
     <div className={connected ? undefined : "disconnected"}>
@@ -37,19 +44,14 @@ export function AppLayout() {
       )}
       <Outlet />
       <Footer />
+      <Toast />
     </div>
   );
 }
 
 function Account() {
-  const [user, setUser] = useState<string | null>(null);
+  const user = useLive((s) => s.user);
   const menu = usePopover<HTMLDivElement>();
-
-  useEffect(() => {
-    api.get<{ user: string | null }>("/api/session")
-      .then((session) => setUser(session.user))
-      .catch(() => {});
-  }, []);
 
   if (user === null)
     return null; // 세션 확인 전
@@ -76,7 +78,7 @@ function Account() {
 }
 
 function Footer() {
-  const { status } = useLiveState();
+  const status = useLive((s) => s.status);
   return (
     <footer className="pagefoot">
       <span>© 2026 egrix{status && ` v${status.version}`}</span>

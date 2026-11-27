@@ -132,7 +132,7 @@ egrix를 실행하면 `http://127.0.0.1:7749`에서 대시보드를 열 수 있�
 | Connections | 열린 연결 전체, 판정별 필터와 검색 |
 | Events | 판정과 대응 기록, 필터 식으로 검색 |
 
-REVIEW 연결은 Dashboard의 Needs attention이나 Connections의 상세 행에서 허용하거나 차단할 수 있습니다. 결정 전까지 해당 프로세스는 일시정지되고, 정해진 시간 안에 결정이 없으면 `conf/egrixd.conf`의 `review_default` 판정이 적용됩니다.
+REVIEW 연결이 생기면 대시보드에 알림이 뜨고, 알림이나 Connections의 상세 행에서 허용하거나 차단할 수 있습니다. 결정 전까지 해당 프로세스는 일시정지되고, 정해진 시간 안에 결정이 없으면 `conf/egrixd.conf`의 `review_default` 판정이 적용됩니다.
 
 ## 설정
 

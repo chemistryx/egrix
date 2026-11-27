@@ -1,0 +1,65 @@
+@use "@/styles/mixins" as *;
+
+html [data-sonner-toaster] {
+  font-family: inherit;
+}
+
+.toast {
+  width: var(--width);
+  box-sizing: border-box;
+  padding: 12px 14px;
+  @include panel(8px);
+  box-shadow: var(--shadow);
+
+  .review-actions {
+    margin: 10px 0 0;
+  }
+}
+
+.toast-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--review);
+  font-size: 13px;
+}
+
+.toast-target {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 4px;
+  font-weight: 600;
+
+  .mono {
+    font-size: 12px;
+    font-weight: 400;
+  }
+}
+
+.toast-result {
+  display: flex;
+  align-items: center;
+  min-height: 26px;
+  margin: 10px 0 0;
+  color: var(--text-soft);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.toast-reason {
+  display: -webkit-box;
+  min-height: calc(13px * 1.5 * 2);
+  margin: 4px 0 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+
+  .toast-confirm {
+    display: block;
+    color: var(--review);
+    font-weight: 500;
+  }
+}

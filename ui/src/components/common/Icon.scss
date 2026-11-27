@@ -33,6 +33,10 @@
   height: 16px;
 }
 
+.icon-close {
+  --icon: url("@/assets/icons/close.svg");
+}
+
 .icon-arrow-left {
   --icon: url("@/assets/icons/arrow-left.svg");
   width: 12px;

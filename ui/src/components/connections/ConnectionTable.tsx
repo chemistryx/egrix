@@ -8,11 +8,11 @@ import { ReviewActions } from "./ReviewActions";
 import "./ConnectionTable.scss";
 
 export function ConnectionTable({
-  connections, withUser, isFresh, now, empty,
+  connections, withUser, fresh, now, empty,
 }: {
   connections: Connection[];
   withUser: boolean;
-  isFresh: (id: number) => boolean;
+  fresh: Record<number, true>;
   now: number; // Open for 기준 시각 (ms)
   empty: string;
 }) {
@@ -40,7 +40,7 @@ export function ConnectionTable({
             <ExpandableRow
               key={conn.id}
               tag={conn.verdict}
-              fresh={isFresh(conn.id)}
+              fresh={conn.id in fresh}
               open={opened.has(conn.id)}
               onToggle={() => setOpened((s) => toggleId(s, conn.id))}
               cells={<ConnCells conn={conn} withUser={withUser} now={now} />}

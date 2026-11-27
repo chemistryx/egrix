@@ -3,9 +3,14 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--review-border);
+  border-radius: 6px;
+  background: var(--review-bg);
 
   .prompt {
+    flex: 1;
     color: var(--review);
     font-size: 13px;
     font-weight: 500;
@@ -18,5 +23,8 @@
 
   &.compact {
     margin: 8px 0 0;
+    padding: 0;
+    border: none;
+    background: none;
   }
 }

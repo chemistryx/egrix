@@ -111,6 +111,13 @@
     font-size: 12px;
   }
 
+  .awaiting {
+    margin-top: 4px;
+    color: var(--review);
+    font-size: 12px;
+    font-weight: 500;
+  }
+
   .reason {
     margin-top: 2px;
     overflow: hidden;
