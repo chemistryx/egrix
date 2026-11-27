@@ -152,6 +152,11 @@ export function setUptime(sec) {
     footer.setUptime(sec);
 }
 
+// assets/icons의 아이콘 (CSS .icon-이름, 색은 글자색을 따름)
+export function icon(name) {
+  return el("span", { class: `icon icon-${name}`, "aria-hidden": "true" });
+}
+
 /**
  * 텍스트 칸 생성
  * 프로세스 이름 등은 감시 대상이 정한 값이므로 textContent로만 넣음
@@ -191,11 +196,16 @@ export function detailRow(item, colspan) {
                   ...signals.map((s) => el("span", { class: "signal" }, s))));
   }
 
-  // 부모 체인 "bash <- sshd <- sshd"는 이름마다 나눠 화살표는 CSS로 그림
-  const chain = item.parent
-    ? el("span", { class: "chain" },
-         ...item.parent.split(" <- ").map((name) => el("span", {}, name)))
-    : null;
+  // 부모 체인 "bash <- sshd <- sshd"는 이름 사이를 화살표 아이콘으로 표시
+  let chain = null;
+  if (item.parent) {
+    chain = el("span", { class: "chain" });
+    item.parent.split(" <- ").forEach((name, i) => {
+      if (i > 0)
+        chain.append(icon("arrow-left"));
+      chain.append(name);
+    });
+  }
 
   const dl = el("dl", {});
   const fields = [

@@ -1,17 +1,12 @@
 // 모든 화면 공통 헤더(<egrix-header active="...">)와 푸터(<egrix-footer>)
 
-import { el, getJson, setupPopover } from "./common.js";
+import { el, getJson, icon, setupPopover } from "./common.js";
 
 const TABS = [
   ["dashboard", "Dashboard", "/"],
   ["connections", "Connections", "/connections.html"],
   ["events", "Events", "/events.html"],
 ];
-
-// assets/icons의 아이콘 (CSS .icon-이름, 색은 글자색을 따름)
-function icon(name) {
-  return el("span", { class: `icon icon-${name}`, "aria-hidden": "true" });
-}
 
 /**
  * 헤더: 이름, 탭, 계정 메뉴(로그인한 경우만), 연결이 끊겼을 때 배너

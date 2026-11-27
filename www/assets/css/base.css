@@ -100,6 +100,12 @@ main {
   --icon: url("/assets/icons/search.svg");
 }
 
+.icon-arrow-left {
+  --icon: url("/assets/icons/arrow-left.svg");
+  width: 12px;
+  height: 12px;
+}
+
 /* 공통 헤더 (assets/js/layout.js의 egrix-header) */
 .topbar {
   position: relative;
@@ -576,6 +582,13 @@ tr.detail td {
   line-height: 20px;
 }
 
+/* 부모 체인: 이름 사이에 왼쪽 화살표 아이콘 */
+.detail .chain .icon {
+  margin: 0 6px;
+  color: var(--faint);
+  vertical-align: -1px;
+}
+
 .detail dd {
   min-width: 0;
   color: var(--text-soft);
@@ -583,11 +596,6 @@ tr.detail td {
   line-height: 20px;
   word-break: normal;
   overflow-wrap: anywhere;
-}
-
-.chain > span + span::before {
-  content: " \2190  ";
-  color: var(--faint);
 }
 
 dl {
