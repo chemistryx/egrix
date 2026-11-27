@@ -104,7 +104,9 @@ export function drawSparkline(svg, values) {
 export function drawActivity(bars, grid, axis, minutes) {
   const totals = minutes.map((m) => m.allow + m.review + m.block);
   const max = niceCeil(Math.max(1, ...totals));
-  drawGrid(grid, max, totals.every((n) => n === 0));
+  const idle = totals.every((n) => n === 0);
+  drawGrid(grid, max, idle);
+  bars.classList.toggle("idle", idle);
 
   const columns = minutes.map((m, i) => {
     const column = document.createElement("div");
@@ -130,7 +132,7 @@ export function drawActivity(bars, grid, axis, minutes) {
 
 /**
  * 막대에 마우스를 올리면 그 분의 시각과 판정별 개수를 커서 옆에 표시
- * 가리키는 분의 칸은 옅은 배경으로 강조
+ * 가리키는 분의 칸은 옅은 배경으로 강조, 60분 모두 비어 있으면 표시 안 함
  * getMinutes는 현재 그려진 분 목록을 돌려주는 함수
  */
 export function setupActivityTooltip(chart, bars, getMinutes) {
@@ -159,10 +161,19 @@ export function setupActivityTooltip(chart, bars, getMinutes) {
       column.classList.add("hover");
   };
 
+  const hide = () => {
+    tip.hidden = true;
+    setHovered(null);
+  };
+
   bars.addEventListener("mousemove", (e) => {
     const column = e.target.closest(".bar");
     if (column === null)
       return;
+    if (bars.classList.contains("idle")) {
+      hide();
+      return;
+    }
     setHovered(column);
     const m = getMinutes()[[...bars.children].indexOf(column)];
     time.textContent = clock(m.t);
@@ -181,10 +192,7 @@ export function setupActivityTooltip(chart, bars, getMinutes) {
     tip.style.left = `${left}px`;
     tip.style.top = `${top}px`;
   });
-  bars.addEventListener("mouseleave", () => {
-    tip.hidden = true;
-    setHovered(null);
-  });
+  bars.addEventListener("mouseleave", hide);
 }
 
 // 1, 2, 5, 10, 20, 50 ... 중 n 이상인 가장 작은 값

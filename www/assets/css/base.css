@@ -286,13 +286,18 @@ section h2 {
   text-decoration: none;
 }
 
+/* 숫자 칩: 높이를 고정하고 숫자를 세로 가운데 정렬 */
 .count {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
   padding: 0 8px;
   border-radius: 999px;
   background: var(--subtle);
   color: var(--text-soft);
   font-size: 12px;
   font-weight: 700;
+  line-height: 1;
 }
 
 /* 표 위 도구 줄: 왼쪽 칩, 오른쪽 입력 (Connections, Events 페이지) */
@@ -553,6 +558,12 @@ section.table-card {
   color: var(--muted);
   font-size: 13px;
   text-align: center;
+}
+
+/* 문구가 없으면 높이 0 (Events의 무한 스크롤 감지 위치로는 계속 쓰임) */
+.list-end:empty {
+  min-height: 0;
+  padding: 0;
 }
 
 /* 행이 하나도 없으면 머리줄을 숨기고 안내 문구를 여유 있게 */

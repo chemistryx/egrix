@@ -72,7 +72,7 @@ function updateChips() {
     chip.classList.toggle("active", chip.dataset.filter === filter);
 }
 
-// 표 아래 문구: 불러오는 중, 끝, 결과 없음
+// 표 아래 문구: 불러오는 중, 결과 없음
 function updateListEnd() {
   const empty = rows.querySelector("tr.row") === null;
   if (loading)
@@ -81,8 +81,6 @@ function updateListEnd() {
     setText("list-end", "No matching events.");
   else if (empty)
     setText("list-end", "No events yet.");
-  else if (!hasMore)
-    setText("list-end", "No older events.");
   else
     setText("list-end", "");
 }

@@ -89,9 +89,19 @@
   min-width: 0;
 }
 
+/* 세로 flex: 목록이 비면 안내 문구가 남은 높이를 채우고 가운데 정렬 */
 .attention {
+  display: flex;
   flex: 1 1 400px;
+  flex-direction: column;
   min-width: 0;
+}
+
+.attention-list:empty + .list-end {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
 }
 
 .legend {

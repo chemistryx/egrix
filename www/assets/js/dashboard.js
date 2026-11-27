@@ -6,7 +6,7 @@ import {
 } from "./charts.js";
 import { ConnStore, ConnTable, sortConnections } from "./conntable.js";
 
-const MAX_CONNS = 10; // 메인에 보여 주는 연결 수
+const MAX_CONNS = 8; // 메인에 보여 주는 연결 수
 const MAX_ATTENTION = 20; // Needs attention 목록 길이
 const ATTENTION_FILTER = "tag == BLOCK || tag == REVIEW";
 const AGE_REFRESH_MS = 30000; // Open for, 분 경계 다시 그리는 간격
