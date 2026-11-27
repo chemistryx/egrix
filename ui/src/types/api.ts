@@ -19,7 +19,7 @@ export interface ProcFields {
 
 export interface JudgementFields {
   verdict: Verdict;
-  source: string; // "rule", "LLM", "LLM(cached)" 등
+  source: string; // "rule", "LLM", "LLM(cached)", "user" 등
   confidence: number;
   category: string;
   signals: string[];
@@ -35,6 +35,7 @@ export interface Connection extends ProcFields, JudgementFields {
 // GET /api/events, 스트림 events 메시지의 이벤트 기록
 export interface EgrixEvent extends ProcFields, Partial<JudgementFields> {
   id: number;
+  conn_id: number; // 연결 항목의 id와 같은 소켓 inode
   time: string;
   level: string;
   tag: EventTag;

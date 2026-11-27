@@ -1,0 +1,22 @@
+.review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+
+  .prompt {
+    color: var(--review);
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .error {
+    color: var(--invalid);
+    font-size: 12px;
+  }
+
+  &.compact {
+    margin: 8px 0 0;
+  }
+}

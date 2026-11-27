@@ -3,9 +3,10 @@ import { Icon } from "@/components/common/Icon";
 import type { Connection, EgrixEvent } from "@/types/api";
 import "./DetailRow.scss";
 
-export function DetailRow({ item, colSpan }: {
+export function DetailRow({ item, colSpan, actions }: {
   item: Connection | EgrixEvent;
   colSpan: number;
+  actions?: ReactNode;
 }) {
   const text = item.reason || ("message" in item ? item.message : "");
   const signals = item.signals ?? [];
@@ -21,6 +22,7 @@ export function DetailRow({ item, colSpan }: {
   return (
     <tr className="detail">
       <td colSpan={colSpan}>
+        {actions}
         <div className="why">
           {text && <p className="reason">{text}</p>}
           {signals.length > 0 && (

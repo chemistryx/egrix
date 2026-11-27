@@ -48,12 +48,16 @@ flowchart LR
     detect -->|그 외| llm{"LLM 판정"}
     llm -->|BLOCK| block
     llm -->|ALLOW| pass
-    llm -->|REVIEW| review["기록"]
+    llm -->|REVIEW| review{"사용자 확인"}
+    review -->|Block| block
+    review -->|Allow| pass
 ```
 
 탐지 규칙은 리버스 셸처럼 LLM 없이 판단할 수 있는 공격 신호를 다룹니다.
 
 LLM 판정은 같은 연결의 이전 판정이 있으면 재사용합니다. 차단은 프로세스 트리 종료와 nft 목적지 차단으로 이루어집니다.
+
+LLM이 판단을 확정하지 못한 연결(REVIEW)은 대시보드에서 직접 허용하거나 차단할 수 있습니다. 결정은 같은 프로그램과 목적지의 이후 연결에도 적용됩니다.
 
 ## 요구사항
 
@@ -123,6 +127,8 @@ $ sudo kill $(cat /run/egrixd.pid)
 | Dashboard | 연결 수와 최근 60분 판정 추이, 확인이 필요한 판정, 위험도 순 연결 |
 | Connections | 열린 연결 전체, 판정별 필터와 검색 |
 | Events | 판정과 대응 기록, 필터 식으로 검색 |
+
+대시보드 로그인을 설정하면 REVIEW 연결을 Dashboard의 Needs attention이나 Connections의 상세 행에서 허용하거나 차단할 수 있습니다.
 
 `conf/egrixd.conf`의 `web_user`, `web_password`로 대시보드 로그인을 설정할 수 있습니다.
 

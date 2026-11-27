@@ -4,6 +4,7 @@ import { ActivityChart } from "@/components/charts/ActivityChart";
 import { SparklineChart } from "@/components/charts/SparklineChart";
 import { Badge } from "@/components/common/Badge";
 import { ConnectionTable } from "@/components/connections/ConnectionTable";
+import { ReviewActions } from "@/components/connections/ReviewActions";
 import { useConnectionStore } from "@/hooks/connectionStore";
 import { useLive } from "@/hooks/live";
 import { useNow } from "@/hooks/now";
@@ -72,6 +73,9 @@ export function Dashboard() {
     return values;
   };
 
+  const reviewing = new Set(list.filter((c) => c.verdict === "REVIEW")
+                                .map((c) => c.id));
+
   return (
     <main>
       <title>egrix</title>
@@ -110,7 +114,9 @@ export function Dashboard() {
           </div>
           <div className="attention-list">
             {(attention ?? []).map((ev) => (
-              <AttentionItem key={ev.id} ev={ev} />
+              <AttentionItem key={ev.id} ev={ev}
+                             reviewable={ev.tag === "REVIEW" &&
+                                         reviewing.has(ev.conn_id)} />
             ))}
           </div>
           <p className="list-end">
@@ -151,7 +157,10 @@ function Card({ title, period, value, values, variant }: {
   );
 }
 
-function AttentionItem({ ev }: { ev: EgrixEvent }) {
+function AttentionItem({ ev, reviewable }: {
+  ev: EgrixEvent;
+  reviewable: boolean;
+}) {
   const reason = ev.reason || ev.message;
   return (
     <div className="attention-item">
@@ -163,6 +172,7 @@ function AttentionItem({ ev }: { ev: EgrixEvent }) {
           <span className="time">{eventTime(ev.time, false)}</span>
         </div>
         <div className="reason" title={reason}>{reason}</div>
+        {reviewable && <ReviewActions connId={ev.conn_id} compact />}
       </div>
     </div>
   );

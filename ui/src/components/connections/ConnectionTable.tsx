@@ -4,6 +4,7 @@ import { DetailRow } from "@/components/table/DetailRow";
 import { ExpandableRow, toggleId } from "@/components/table/ExpandableRow";
 import { formatAge } from "@/lib/format";
 import type { Connection } from "@/types/api";
+import { ReviewActions } from "./ReviewActions";
 import "./ConnectionTable.scss";
 
 export function ConnectionTable({
@@ -43,7 +44,14 @@ export function ConnectionTable({
               open={opened.has(conn.id)}
               onToggle={() => setOpened((s) => toggleId(s, conn.id))}
               cells={<ConnCells conn={conn} withUser={withUser} now={now} />}
-              detail={<DetailRow item={conn} colSpan={colSpan} />}
+              detail={
+                <DetailRow
+                  item={conn}
+                  colSpan={colSpan}
+                  actions={conn.verdict === "REVIEW" &&
+                           <ReviewActions connId={conn.id} />}
+                />
+              }
             />
           ))}
         </tbody>
@@ -75,7 +83,7 @@ function ConnCells({ conn, withUser, now }: {
   );
 }
 
-// LLM 판정이면 막대와 숫자, 규칙 판정이나 판정 대기면 "-"
+// LLM 판정이면 막대와 숫자, 규칙, 사용자 판정이나 판정 대기면 "-"
 function Confidence({ conn }: { conn: Connection }) {
   if (conn.verdict === "PENDING" || !conn.source.startsWith("LLM"))
     return <td className="muted">-</td>;
