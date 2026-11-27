@@ -17,8 +17,8 @@
 #include <time.h>
 
 #define EG_SESSION_COOKIE "egrix_session"
-#define EG_LOGIN_PAGE "/login.html"
-#define EG_ASSETS_DIR "/assets/" // 로그인 화면도 쓰는 CSS, JS
+#define EG_LOGIN_PAGE "/login"
+#define EG_ASSETS_DIR "/assets/"
 #define EG_EVENT_PAGE_DEFAULT 50
 #define EG_EVENT_PAGE_MAX 200
 

@@ -1,6 +1,7 @@
 /**
  * 대시보드 화면 파일 전송 (web_root 디렉터리 아래 정적 파일)
- * "/"는 "/index.html"로 처리, 확장자로 Content-Type 결정
+ * 확장자 없는 화면 주소는 "/index.html"로 처리
+ * 확장자로 Content-Type 결정
  * 디렉터리 밖 접근 방지: "..", 점으로 시작하는 이름, 허용 외 문자는 404
  */
 #ifndef EGRIX_STATIC_H

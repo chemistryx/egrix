@@ -17,7 +17,7 @@
 #define EG_DEFAULT_LLM_THRESHOLD 0.8
 #define EG_DEFAULT_WEB_ADDR "127.0.0.1"
 #define EG_DEFAULT_WEB_PORT 7749
-#define EG_DEFAULT_WEB_ROOT "www"
+#define EG_DEFAULT_WEB_ROOT "ui/dist"
 #define EG_DEFAULT_PID_FILE "/run/egrixd.pid"
 #define EG_ADDR_LEN 16 // IPv4 문자열 최대 길이 + 1
 #define EG_WEB_USER_LEN 64

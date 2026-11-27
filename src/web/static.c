@@ -10,13 +10,14 @@
 #include <unistd.h>
 
 static int is_safe_path(const char *path);
+static int is_page_path(const char *path);
 static const char *content_type(const char *path);
 static char *read_file(const char *file, size_t *len);
 
 
 int static_send(int fd, const char *root, const char *path)
 {
-    if (strcmp(path, "/") == 0)
+    if (is_page_path(path))
         path = "/index.html";
     if (!is_safe_path(path)) {
         http_send_error(fd, 404, NULL);
@@ -64,6 +65,13 @@ static int is_safe_path(const char *path)
             return 0;
     }
     return 1;
+}
+
+// 확장자 없는 경로면 화면 주소 (index.html 전송 대상)
+static int is_page_path(const char *path)
+{
+    const char *name = strrchr(path, '/');
+    return name != NULL && strchr(name, '.') == NULL;
 }
 
 static const char *content_type(const char *path)
