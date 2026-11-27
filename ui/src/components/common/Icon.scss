@@ -1,0 +1,40 @@
+@use "@/styles/mixins" as *;
+
+.icon {
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background-color: currentColor;
+  @include icon-mask;
+}
+
+.icon-chevron {
+  --icon: url("@/assets/icons/chevron.svg");
+}
+
+.icon-alert {
+  --icon: url("@/assets/icons/alert.svg");
+  width: 18px;
+  height: 18px;
+}
+
+.icon-filter {
+  --icon: url("@/assets/icons/filter.svg");
+}
+
+.icon-search {
+  --icon: url("@/assets/icons/search.svg");
+}
+
+.icon-help {
+  --icon: url("@/assets/icons/help.svg");
+  width: 16px;
+  height: 16px;
+}
+
+.icon-arrow-left {
+  --icon: url("@/assets/icons/arrow-left.svg");
+  width: 12px;
+  height: 12px;
+}

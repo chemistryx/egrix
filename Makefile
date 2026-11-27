@@ -36,6 +36,10 @@ build/debug/%.o: %.c
 clean:
 	rm -rf build egrixd egrixd-debug
 
+# make ui: 대시보드 UI 빌드 (ui/dist, Node.js와 npm 필요)
+ui:
+	cd ui && npm ci && npm run build
+
 -include $(RELEASE_OBJS:.o=.d) $(DEBUG_OBJS:.o=.d)
 
-.PHONY: debug clean
+.PHONY: debug clean ui

@@ -1,0 +1,136 @@
+@use "@/styles/mixins" as *;
+
+.topbar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  height: 56px;
+  padding: 0 24px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+
+.brand {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+nav {
+  display: flex;
+  gap: 4px;
+
+  a {
+    padding: 6px 12px;
+    border-radius: 6px;
+    color: var(--muted);
+    text-decoration: none;
+
+    &:hover {
+      background: var(--bg);
+    }
+
+    &.active {
+      background: var(--subtle);
+      color: var(--text);
+      font-weight: 500;
+    }
+  }
+}
+
+.account {
+  margin-left: auto;
+}
+
+.account-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  @include button-base;
+
+  .icon-chevron {
+    transform: rotate(90deg);
+  }
+
+  &:hover,
+  &[aria-expanded="true"] {
+    background: var(--subtle);
+  }
+}
+
+.account-menu {
+  position: absolute;
+  top: 52px;
+  right: 24px;
+  z-index: 10;
+  width: 220px;
+  @include panel;
+  box-shadow: var(--shadow);
+
+  .who {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--subtle);
+
+    span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+    }
+  }
+
+  button {
+    width: 100%;
+    padding: 10px 14px;
+    border: none;
+    background: var(--panel);
+    color: var(--error);
+    @include button-base;
+    text-align: left;
+
+    &:hover {
+      background: var(--bg);
+    }
+  }
+}
+
+$banner-text: #7a4d06;
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 24px;
+  background: #fff4e0;
+  border-bottom: 1px solid #f0d9a8;
+  color: $banner-text;
+  font-weight: 500;
+
+  button {
+    margin-left: auto;
+    padding: 4px 12px;
+    border: 1px solid #e0c48c;
+    border-radius: 6px;
+    background: var(--panel);
+    color: $banner-text;
+    @include button-base;
+    font-size: 13px;
+    font-weight: 400;
+  }
+}
+
+.disconnected main {
+  opacity: 0.55;
+}
+
+.pagefoot {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 24px 24px;
+  color: var(--faint);
+  font-size: 12px;
+}

@@ -1,0 +1,297 @@
+@use "mixins" as *;
+
+:root {
+  --bg: #f6f7f9;
+  --panel: #ffffff;
+  --border: #e2e5ea;
+  --subtle: #f1f3f5;
+  --line: #e9ecef;
+  --text: #1f2328;
+  --text-soft: #3d444d;
+  --muted: #6b7280;
+  --faint: #868e96;
+  --accent: #1c7ed6;
+  --shadow: 0 6px 18px rgba(31, 35, 40, 0.10);
+
+  // 판정 글씨와 점 (흰 바탕 대비 4.5:1 이상)
+  --block: #c2255c;
+  --review: #9a6310;
+  --allow: #2b8a3e;
+  --error: #b02525;
+  --pending: #6c757d;
+  --pending-text: #495057;
+
+  --block-bg: #fdf0f4;
+  --review-bg: #fdf6e7;
+  --error-bg: #fdeeee;
+
+  --block-fill: #d6336c;
+  --review-fill: #e0a030;
+  --allow-fill: #2f9e44;
+  --allow-bar: #c3ccd6;
+  --neutral-fill: #8a94a0;
+
+  --valid: #2f9e44;
+  --valid-bg: #f1faf3;
+  --invalid: #c92a2a;
+  --invalid-bg: #fdf1f1;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+// display를 지정한 요소도 hidden 속성이면 숨김
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.5 "Pretendard Variable", -apple-system, "Segoe UI", Roboto,
+    sans-serif;
+}
+
+h1,
+h2,
+h3,
+strong,
+b {
+  font-weight: 600;
+}
+
+main {
+  display: grid;
+  gap: 16px;
+  padding: 24px;
+}
+
+.mono {
+  font-family: $mono;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+section {
+  padding: 16px;
+  @include panel(8px);
+
+  h2 {
+    margin: 0 0 12px;
+    font-size: 15px;
+  }
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  margin-bottom: 12px;
+
+  h2 {
+    margin: 0;
+  }
+
+  .sub {
+    margin-left: 12px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+}
+
+.card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+
+  h2 {
+    margin: 0;
+  }
+
+  .more {
+    margin-left: auto;
+    color: var(--accent);
+    font-size: 13px;
+    text-decoration: none;
+  }
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--subtle);
+  color: var(--text-soft);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.chips {
+  display: flex;
+  @include panel;
+  overflow: hidden;
+
+  button {
+    padding: 5px 12px;
+    border: none;
+    background: var(--panel);
+    color: var(--text-soft);
+    @include button-base;
+    font-size: 13px;
+
+    & + button {
+      border-left: 1px solid var(--border);
+    }
+
+    &:hover {
+      background: var(--bg);
+    }
+
+    &.active {
+      background: var(--subtle);
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    span {
+      margin-left: 2px;
+      color: var(--muted);
+      font-weight: 400;
+    }
+  }
+}
+
+.filter-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 460px;
+  padding: 6px 10px;
+  @include panel;
+  color: var(--muted);
+
+  &.search {
+    width: 320px;
+    margin-left: auto;
+  }
+
+  input {
+    flex: 1;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--text);
+    font-size: 13px;
+  }
+
+  &.valid {
+    border-color: var(--valid);
+    background: var(--valid-bg);
+  }
+
+  &.invalid {
+    border-color: var(--invalid);
+    background: var(--invalid-bg);
+  }
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th {
+  padding: 6px 8px;
+  color: var(--muted);
+  font-weight: 500;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+
+  tr:last-child & {
+    border-bottom: none;
+  }
+
+  &.time {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &.proc {
+    font-weight: 500;
+  }
+
+  &.msg {
+    max-width: 440px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+th.right,
+td.right {
+  text-align: right;
+}
+
+section.table-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.table-card {
+  th,
+  td {
+    padding: 9px 16px;
+  }
+
+  // 첫 칸 왼쪽 여백은 펼치기 표시용
+  th:first-child,
+  td:first-child {
+    padding-left: 32px;
+  }
+
+  table:has(tbody:empty) {
+    thead {
+      display: none;
+    }
+
+    + .list-end {
+      padding: 40px 12px;
+    }
+  }
+}
+
+.list-end {
+  min-height: 20px;
+  margin: 0;
+  padding: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+
+  // 문구가 없으면 높이 0 (Events의 무한 스크롤 감지 위치로는 계속 쓰임)
+  &:empty {
+    min-height: 0;
+    padding: 0;
+  }
+}

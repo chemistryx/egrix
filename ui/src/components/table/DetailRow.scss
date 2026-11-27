@@ -1,0 +1,79 @@
+@use "@/styles/mixins" as *;
+
+tr.detail td {
+  padding: 14px 16px 16px 32px;
+  background: var(--bg);
+  white-space: normal;
+}
+
+.detail {
+  .why {
+    max-width: 900px;
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  .reason {
+    margin: 0;
+  }
+
+  .signals {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  .why > .signals:first-child {
+    margin-top: 0;
+  }
+
+  .signal {
+    padding: 1px 8px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--panel);
+    color: var(--text-soft);
+    font-size: 12px;
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 4px 14px;
+    max-width: 1000px;
+    margin: 14px 0 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+
+  .why:empty + dl {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+  }
+
+  dt {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 20px;
+  }
+
+  .chain .icon {
+    margin: 0 6px;
+    color: var(--faint);
+    vertical-align: -1px;
+  }
+
+  dd {
+    min-width: 0;
+    margin: 0;
+    color: var(--text-soft);
+    font-family: $mono;
+    font-size: 12.5px;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+  }
+}

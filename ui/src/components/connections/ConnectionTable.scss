@@ -1,0 +1,31 @@
+.conf {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.conf-bar {
+  width: 56px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+
+  span {
+    display: block;
+    height: 100%;
+  }
+}
+
+.conf-block {
+  background: var(--block-fill);
+}
+
+.conf-review {
+  background: var(--review-fill);
+}
+
+.conf-allow {
+  background: var(--allow-fill);
+}

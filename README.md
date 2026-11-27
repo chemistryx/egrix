@@ -27,12 +27,14 @@ egrix/
 ├── conf/
 │   ├── egrixd.conf      데몬 설정 파일
 │   └── policy.conf      허용 목록 정책 파일
+├── ui/                  대시보드 UI (React)
 └── src/
     ├── scan/            /proc에서 TCP 연결과 연결을 보유한 프로세스 정보 수집
     ├── detect/          탐지 규칙과 허용 목록, 판정 캐시 기반 연결 분류
     ├── llm/             cmdline 비밀 정보 마스킹 후 OpenAI API로 판정 요청
     ├── respond/         프로세스 트리 종료와 nft 목적지 차단 수행
     ├── core/            스캔 루프와 스레드 간 큐, 이벤트 기록, 로그, 설정, 데몬화 담당
+    ├── web/             대시보드 HTTP 서버, API와 실시간 스트림, 로그인
     └── main.c           entrypoint, 옵션 해석과 시작, 종료 순서 관리
 ```
 
@@ -76,6 +78,12 @@ $ sudo apt install -y build-essential libcurl4-openssl-dev libjson-c-dev nftable
 $ make
 ```
 
+대시보드 UI는 `make ui`로 빌드할 수 있습니다. 자세한 내용은 [ui/README.md](ui/README.md)를 참고합니다.
+
+```sh
+$ make ui
+```
+
 ### LLM 연동
 
 OpenAI API 키를 파일로 저장하고, 해당 경로를 `conf/egrixd.conf`의 `api_key_file`에 지정합니다.
@@ -105,6 +113,18 @@ Ctrl+C(SIGINT) 또는 SIGTERM으로 종료할 수 있습니다. 종료 시 nft �
 ```sh
 $ sudo kill $(cat /run/egrixd.pid)
 ```
+
+## 대시보드
+
+데몬이 실행되면 `http://127.0.0.1:7749`에서 대시보드를 열 수 있습니다.
+
+| 화면 | 내용 |
+|---|---|
+| Dashboard | 연결 수와 최근 60분 판정 추이, 확인이 필요한 판정, 위험도 순 연결 |
+| Connections | 열린 연결 전체, 판정별 필터와 검색 |
+| Events | 판정과 대응 기록, 필터 식으로 검색 |
+
+`conf/egrixd.conf`의 `web_user`, `web_password`로 대시보드 로그인을 설정할 수 있습니다.
 
 ## 설정
 

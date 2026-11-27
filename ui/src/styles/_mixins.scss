@@ -1,0 +1,17 @@
+$mono: ui-monospace, Menlo, Consolas, monospace;
+
+@mixin panel($radius: 6px) {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: $radius;
+}
+
+@mixin button-base {
+  font: inherit;
+  cursor: pointer;
+}
+
+@mixin icon-mask {
+  -webkit-mask: var(--icon) center / contain no-repeat;
+  mask: var(--icon) center / contain no-repeat;
+}

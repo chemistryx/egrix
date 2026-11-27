@@ -1,0 +1,36 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 72px;
+  color: var(--pending-text);
+  font-size: 12px;
+  font-weight: 600;
+
+  &::before {
+    content: "";
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--pending);
+  }
+}
+
+$colors: (
+  "block": var(--block),
+  "action": var(--block),
+  "review": var(--review),
+  "allow": var(--allow),
+  "error": var(--error),
+);
+
+@each $name, $color in $colors {
+  .v-#{$name} {
+    color: $color;
+
+    &::before {
+      background: $color;
+    }
+  }
+}

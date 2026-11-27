@@ -1,0 +1,100 @@
+@use "@/styles/mixins" as *;
+
+.filter-form {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+
+  button {
+    padding: 6px 14px;
+    @include panel;
+    color: var(--text);
+    @include button-base;
+    font-size: 13px;
+
+    &:hover {
+      background: var(--bg);
+    }
+  }
+
+  .icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    padding: 6px 0;
+    color: var(--muted);
+  }
+}
+
+.filter-error {
+  margin: 0;
+  color: var(--invalid);
+  font-family: $mono;
+  font-size: 13px;
+}
+
+.popover {
+  position: absolute;
+  top: 40px;
+  right: 0;
+  z-index: 10;
+  width: 420px;
+  padding: 14px 16px;
+  @include panel;
+  box-shadow: var(--shadow);
+  font-size: 13px;
+}
+
+.syntax {
+  h3 {
+    margin: 0 0 6px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  h3 ~ h3 {
+    margin-top: 14px;
+  }
+
+  code {
+    font-family: $mono;
+    font-size: 12px;
+  }
+
+  .tokens {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+
+    code {
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--subtle);
+      color: var(--text-soft);
+    }
+  }
+
+  .examples {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      padding: 5px 8px;
+      border-radius: 4px;
+      background: var(--subtle);
+    }
+
+    span {
+      margin-left: 6px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+  }
+}

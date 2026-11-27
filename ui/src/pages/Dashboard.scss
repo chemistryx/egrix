@@ -1,0 +1,122 @@
+@use "@/styles/mixins" as *;
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.card {
+  position: relative;
+  height: 118px;
+  padding: 14px 16px;
+  @include panel(8px);
+  overflow: hidden;
+
+  .value {
+    margin-top: 4px;
+    font-size: 34px;
+    font-weight: 600;
+    line-height: 1.1;
+
+    &.block {
+      color: var(--block);
+    }
+
+    &.review {
+      color: var(--review);
+    }
+  }
+}
+
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 13px;
+
+  span:first-child {
+    font-weight: 500;
+  }
+}
+
+.row-split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: stretch;
+}
+
+.activity {
+  flex: 2 1 560px;
+  min-width: 0;
+}
+
+.attention {
+  display: flex;
+  flex: 1 1 400px;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.attention-list {
+  max-height: 276px;
+  overflow-y: auto;
+
+  &:empty + .list-end {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 12px;
+  }
+}
+
+.attention-item {
+  display: flex;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--subtle);
+
+  .badge {
+    flex: none;
+    align-self: flex-start;
+    width: 52px;
+    min-width: 0;
+    line-height: 21px;
+
+    &::before {
+      display: none;
+    }
+  }
+
+  .body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .line {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    .mono {
+      font-size: 12px;
+    }
+  }
+
+  .time {
+    margin-left: auto;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .reason {
+    margin-top: 2px;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

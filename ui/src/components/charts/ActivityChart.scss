@@ -1,0 +1,147 @@
+@use "@/styles/mixins" as *;
+
+$axis-width: 28px; // 왼쪽 기준선 눈금 숫자 자리
+
+// 범례(Dashboard의 Activity 제목 줄)와 툴팁의 색 칸
+.legend i,
+.chart-tip i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.legend {
+  display: flex;
+  gap: 12px;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+
+  span {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+}
+
+.chart {
+  position: relative;
+  height: 220px;
+  margin-top: 18px;
+  padding-left: $axis-width;
+}
+
+.grid {
+  position: absolute;
+  inset: 0;
+}
+
+.grid-line {
+  position: absolute;
+  right: 0;
+  left: $axis-width;
+  border-top: 1px dashed var(--border);
+
+  span {
+    position: absolute;
+    top: -8px;
+    left: -$axis-width;
+    width: 22px;
+    color: var(--muted);
+    font-size: 11px;
+    text-align: right;
+  }
+}
+
+.chart-empty {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: $axis-width;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+  transform: translateY(-50%);
+}
+
+.bars {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 100%;
+  border-bottom: 1px solid var(--border);
+}
+
+.bar {
+  display: flex;
+  flex: 1;
+  flex-direction: column-reverse;
+  height: 100%;
+
+  &.hover {
+    background: rgba(31, 35, 40, 0.05);
+  }
+
+  &.empty::before {
+    content: "";
+    height: 2px;
+    background: var(--line);
+  }
+}
+
+.bar-allow {
+  background: var(--allow-bar);
+}
+
+.bar-review {
+  background: var(--review-fill);
+}
+
+.bar-block {
+  background: var(--block-fill);
+}
+
+.axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  padding-left: $axis-width;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.chart-tip {
+  position: absolute;
+  z-index: 5;
+  min-width: 120px;
+  padding: 8px 10px;
+  @include panel;
+  box-shadow: var(--shadow);
+  font-size: 12px;
+  pointer-events: none;
+  // 커서 오른쪽 위
+  transform: translate(14px, calc(-100% - 10px));
+
+  &.flip {
+    transform: translate(calc(-100% - 14px), calc(-100% - 10px));
+  }
+
+  strong {
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  div {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+  }
+
+  b {
+    margin-left: auto;
+    color: var(--text);
+  }
+}
