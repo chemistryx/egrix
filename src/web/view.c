@@ -1,5 +1,6 @@
 #include "web/view.h"
 #include "core/logger.h"
+#include "scan/proc_info.h"
 
 #include <string.h>
 #include <time.h>
@@ -18,7 +19,9 @@ json_object *view_conn(const struct eg_conn_entry *e)
     json_object_object_add(obj, "id",
                            json_object_new_int64((int64_t)e->conn.inode));
     json_object_object_add(obj, "pid", json_object_new_int(e->pid));
-    json_object_object_add(obj, "process", json_object_new_string(e->comm));
+    json_object_object_add(obj, "process",
+                           json_object_new_string(proc_name(e->exe, e->comm)));
+    json_object_object_add(obj, "comm", json_object_new_string(e->comm));
     json_object_object_add(obj, "user", json_object_new_string(e->user));
     json_object_object_add(obj, "exe", json_object_new_string(e->exe));
     add_proc_fields(obj, &e->proc);
@@ -39,7 +42,9 @@ json_object *view_event(const struct eg_event_record *r)
                            json_object_new_string(log_level_name(r->level)));
     json_object_object_add(obj, "tag", json_object_new_string(r->tag));
     json_object_object_add(obj, "pid", json_object_new_int(r->pid));
-    json_object_object_add(obj, "process", json_object_new_string(r->comm));
+    json_object_object_add(obj, "process",
+                           json_object_new_string(proc_name(r->exe, r->comm)));
+    json_object_object_add(obj, "comm", json_object_new_string(r->comm));
     json_object_object_add(obj, "user", json_object_new_string(r->user));
     json_object_object_add(obj, "exe", json_object_new_string(r->exe));
     add_proc_fields(obj, &r->proc);

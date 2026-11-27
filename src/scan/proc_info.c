@@ -40,6 +40,14 @@ int get_proc_info(pid_t pid, struct eg_proc_info *out)
     return 0;
 }
 
+const char *proc_name(const char *exe, const char *comm)
+{
+    const char *slash = strrchr(exe, '/');
+    if (slash == NULL || slash[1] == '\0')
+        return comm;
+    return slash + 1;
+}
+
 int is_shell_on_socket(pid_t pid)
 {
     char comm[EG_COMM_LEN];
@@ -115,18 +123,28 @@ static void read_cmdline(pid_t pid, char *out, size_t size)
         out[--n] = '\0';
 }
 
-// 부모 comm 목록, PID 1에 닿거나 EG_MAX_CHAIN개를 채우면 중단
+/**
+ * 부모 이름 목록 (proc_name 기준), PID 1에 닿거나 EG_MAX_CHAIN개를 채우면 중단
+ * 권한 부족으로 exe를 읽을 수 없는 부모는 comm 사용
+ */
 static void build_chain(pid_t ppid, struct eg_proc_info *out)
 {
     pid_t cur = ppid;
     out->chain_len = 0;
 
     while (cur > 1 && out->chain_len < EG_MAX_CHAIN) {
-        char *comm = out->chain[out->chain_len];
+        char comm[EG_COMM_LEN];
+        char exe[PATH_MAX] = "";
+        char path[64];
         pid_t next = 0;
 
-        if (procfs_read_status(cur, comm, EG_COMM_LEN, &next, NULL) < 0)
+        if (procfs_read_status(cur, comm, sizeof(comm), &next, NULL) < 0)
             break; // 부모 종료
+        snprintf(path, sizeof(path), "/proc/%d/exe", (int)cur);
+        procfs_readlink(path, exe, sizeof(exe));
+
+        snprintf(out->chain[out->chain_len], EG_CHAIN_NAME_LEN, "%s",
+                 proc_name(exe, comm));
         out->chain_len++;
         cur = next;
     }

@@ -9,7 +9,8 @@
 #include "scan/proc_info.h"
 
 #define EG_BRIEF_CMDLINE_LEN 256
-#define EG_BRIEF_PARENT_LEN 160 // EG_MAX_CHAIN개 comm과 " <- " 구분자
+// EG_MAX_CHAIN개 이름과 " <- " 구분자
+#define EG_BRIEF_PARENT_LEN (EG_MAX_CHAIN * (EG_CHAIN_NAME_LEN + 4))
 #define EG_BRIEF_CWD_LEN 256
 
 struct eg_proc_brief {

@@ -24,10 +24,6 @@ enum eg_verdict detect_policy(const struct eg_policy *p,
                               const struct eg_proc_info *pi,
                               const char **reason)
 {
-    if (is_loopback_dst(c)) {
-        *reason = "loopback destination";
-        return EG_VERDICT_ALLOW;
-    }
     if (policy_allows(p, pi->exe, c->rport)) {
         *reason = "allowed by policy";
         return EG_VERDICT_ALLOW;

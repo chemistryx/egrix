@@ -1,4 +1,5 @@
 #include "core/event_match.h"
+#include "scan/proc_info.h"
 
 #include <arpa/inet.h>
 #include <string.h>
@@ -177,7 +178,7 @@ static const char *text_field(const struct eg_event_record *r,
     case EG_FIELD_TAG:
         return r->tag;
     case EG_FIELD_PROC:
-        return r->comm;
+        return proc_name(r->exe, r->comm);
     case EG_FIELD_USER:
         return r->user;
     case EG_FIELD_EXE:

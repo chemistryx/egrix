@@ -12,7 +12,7 @@
 
 /**
  * 로그 레벨 (낮은 순)
- * DEBUG: 정책/루프백/캐시 ALLOW, ALLOW 상세
+ * DEBUG: 정책/캐시 ALLOW, ALLOW 상세
  * INFO: PENDING, 새 LLM 판정 ALLOW, 시작/종료 안내
  * WARN: BLOCK, REVIEW, ACTION, 설정 경고
  * ERROR: LLM 호출 실패, 시스템 오류

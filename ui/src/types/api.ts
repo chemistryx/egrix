@@ -7,7 +7,8 @@ export type EventTag = Verdict | "ACTION" | "ERROR" | (string & {});
 
 export interface ProcFields {
   pid: number;
-  process: string;
+  process: string; // 실행 파일 이름, 읽을 수 없으면 comm
+  comm: string;
   user: string;
   exe: string;
   cmdline: string;

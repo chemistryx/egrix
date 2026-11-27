@@ -13,6 +13,7 @@ export function DetailRow({ item, colSpan, actions }: {
 
   const fields: [string, ReactNode][] = [
     ["exe", item.exe],
+    ["comm", item.comm !== item.process && item.comm],
     ["cmdline", item.cmdline],
     ["parent", item.parent && <Chain parent={item.parent} />],
     ["cwd", item.cwd],

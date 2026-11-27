@@ -1,6 +1,6 @@
 /**
  * 아웃바운드 연결 판정
- * 강한 신호(리버스 셸) -> 루프백 -> 허용 목록 순으로 검사
+ * 강한 신호(리버스 셸) -> 루프백 제외 -> 허용 목록 순으로 검사
  * 어디에도 해당하지 않으면 PENDING (LLM 판정 대상)
  */
 #ifndef EGRIX_DETECTOR_H
@@ -48,7 +48,8 @@ pid_t detect_reverse_shell(const struct eg_inode_map *map,
                            const struct eg_conn *c);
 
 /**
- * 강한 신호 검사 다음 순서의 판정 (루프백, 허용 목록)
+ * 강한 신호 검사 다음 순서의 판정 (허용 목록)
+ * 루프백 연결은 호출 전에 제외 (core/monitor)
  * reason에 판정 이유 저장 (정적 문자열)
  */
 enum eg_verdict detect_policy(const struct eg_policy *p,

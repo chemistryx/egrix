@@ -3,6 +3,7 @@
 #include "core/engine.h"
 #include "core/event.h"
 #include "core/logger.h"
+#include "scan/proc_info.h"
 
 #include <pthread.h>
 #include <stdio.h>
@@ -109,11 +110,11 @@ void review_hold(const struct eg_conn *c, const struct eg_proc_info *pi,
     if (!added) {
         engine_release(pid, 1);
         log_warn("review: too many held processes, %s(%d) not held",
-                 pi->comm, (int)pid);
+                 proc_name(pi->exe, pi->comm), (int)pid);
         return;
     }
-    log_info("review: %s(%d) held until decision (%ds)", pi->comm, (int)pid,
-             g_cfg->review_timeout);
+    log_info("review: %s(%d) held until decision (%ds)",
+             proc_name(pi->exe, pi->comm), (int)pid, g_cfg->review_timeout);
 }
 
 void review_expire(time_t now)

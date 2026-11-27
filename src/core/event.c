@@ -141,7 +141,8 @@ static void print_line_head(enum eg_log_level level, const char *tag,
 
     log_head(level);
     log_tag(tag);
-    log_printf(" %s(%d) -> %s | ", pi->comm, (int)pi->pid, remote);
+    log_printf(" %s(%d) -> %s | ", proc_name(pi->exe, pi->comm), (int)pi->pid,
+               remote);
 }
 
 /**
@@ -197,7 +198,7 @@ static void print_field(const char *label, const char *value)
 // "  parent   bash <- sshd <- sshd"
 static void print_chain_field(const struct eg_proc_info *pi)
 {
-    char chain[EG_MAX_CHAIN * (EG_COMM_LEN + 4)];
+    char chain[EG_MAX_CHAIN * (EG_CHAIN_NAME_LEN + 4)];
     chain[0] = '\0';
 
     for (int i = 0; i < pi->chain_len; i++) {

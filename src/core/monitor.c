@@ -90,6 +90,10 @@ static void handle_conn(const struct eg_conn *c)
         return;
     }
 
+    // 루프백 연결은 판정, 목록, 로그에서 제외
+    if (is_loopback_dst(c))
+        return;
+
     // 직전 스캔에 있던 연결은 판정 유지
     const struct eg_conn_entry *prev = conn_state_prev(c->inode);
     if (prev != NULL) {
@@ -168,7 +172,7 @@ static void block_reverse_shell(const struct eg_conn *c, pid_t shell_pid)
                     "block queue full, request dropped");
 }
 
-// 새 연결 판정: 루프백, 허용 목록 검사 후 해당 없으면 LLM 판정 요청
+// 새 연결 판정: 허용 목록 검사 후 해당 없으면 LLM 판정 요청
 static void judge_new(const struct eg_conn *c, const struct eg_proc_info *pi,
                       struct eg_judgement *j)
 {
