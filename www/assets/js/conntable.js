@@ -146,14 +146,6 @@ export class ConnTable {
   }
 
   detail(conn) {
-    return detailRow([
-      ["exe", conn.exe],
-      ["cmdline", conn.cmdline],
-      ["parent", conn.parent],
-      ["cwd", conn.cwd],
-      ["local", conn.local],
-      ["signals", conn.signals],
-      ["reason", conn.reason],
-    ], this.withUser ? 9 : 8);
+    return detailRow(conn, this.withUser ? 9 : 8);
   }
 }

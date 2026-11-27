@@ -517,10 +517,77 @@ tr.fresh {
   animation: flash 1.8s ease-out;
 }
 
+/* 펼친 상세 행: 위에 판정 이유와 판단 근거 칩, 구분선 아래 프로세스 정보 */
 tr.detail td {
-  padding: 4px 8px 12px 40px;
+  padding: 14px 16px 16px 40px;
   background: var(--bg);
   white-space: normal;
+}
+
+.detail .why {
+  max-width: 900px;
+}
+
+.detail .why:empty {
+  display: none;
+}
+
+.detail .reason {
+  margin: 0;
+}
+
+.detail .signals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.detail .why > .signals:first-child {
+  margin-top: 0;
+}
+
+.detail .signal {
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text-soft);
+  font-size: 12px;
+}
+
+.detail dl {
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 4px 14px;
+  max-width: 1000px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.detail .why:empty + dl {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+
+.detail dt {
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.detail dd {
+  min-width: 0;
+  color: var(--text-soft);
+  font-size: 12.5px;
+  line-height: 20px;
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+
+.chain > span + span::before {
+  content: " \2190  ";
+  color: var(--faint);
 }
 
 dl {

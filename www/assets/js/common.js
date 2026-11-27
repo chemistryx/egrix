@@ -177,29 +177,41 @@ export function badgeCell(label) {
 }
 
 /**
- * 상세 행 생성, fields는 [이름, 값] 목록 (값이 비면 생략)
- * 값은 textContent로만 넣음 (XSS 방지)
+ * 상세 행 생성: 판정 이유(없으면 메시지)와 판단 근거 칩, 그 아래 프로세스 정보
+ * item은 이벤트나 연결 (exe, cmdline, parent, cwd, local, signals, reason)
  */
-export function detailRow(fields, colspan) {
-  const dl = document.createElement("dl");
-  for (const [name, value] of fields) {
-    if (!value)
-      continue;
-    const dt = document.createElement("dt");
-    const dd = document.createElement("dd");
-    dt.textContent = name;
-    dd.textContent = value;
-    dl.append(dt, dd);
+export function detailRow(item, colspan) {
+  const why = el("div", { class: "why" });
+  const text = item.reason || item.message;
+  if (text)
+    why.append(el("p", { class: "reason" }, text));
+  const signals = item.signals || [];
+  if (signals.length > 0) {
+    why.append(el("div", { class: "signals" },
+                  ...signals.map((s) => el("span", { class: "signal" }, s))));
   }
 
-  const td = document.createElement("td");
-  td.colSpan = colspan;
-  td.appendChild(dl);
+  // 부모 체인 "bash <- sshd <- sshd"는 이름마다 나눠 화살표는 CSS로 그림
+  const chain = item.parent
+    ? el("span", { class: "chain" },
+         ...item.parent.split(" <- ").map((name) => el("span", {}, name)))
+    : null;
 
-  const tr = document.createElement("tr");
-  tr.className = "detail";
-  tr.appendChild(td);
-  return tr;
+  const dl = el("dl", {});
+  const fields = [
+    ["exe", item.exe],
+    ["cmdline", item.cmdline],
+    ["parent", chain],
+    ["cwd", item.cwd],
+    ["local", item.local],
+  ];
+  for (const [name, value] of fields) {
+    if (value)
+      dl.append(el("dt", {}, name), el("dd", {}, value));
+  }
+
+  const td = el("td", { colspan }, why, dl);
+  return el("tr", { class: "detail" }, td);
 }
 
 /**
@@ -221,18 +233,6 @@ export function makeExpandable(tr, key, opened, makeDetail) {
   });
 }
 
-function eventDetail(ev) {
-  return detailRow([
-    ["exe", ev.exe],
-    ["cmdline", ev.cmdline],
-    ["parent", ev.parent],
-    ["cwd", ev.cwd],
-    ["local", ev.local],
-    ["signals", ev.signals],
-    ["reason", ev.reason],
-    ["message", ev.message],
-  ], 7);
-}
 
 /**
  * 이벤트 한 줄 생성, fresh는 실시간으로 도착한 이벤트 (강조 표시)
@@ -263,6 +263,6 @@ export function eventRow(ev, fresh, opened, withDate) {
   tr.cells[4].className = "mono";
   tr.cells[6].className = "msg";
   markRow(tr, ev.tag, fresh);
-  makeExpandable(tr, ev.id, opened, () => eventDetail(ev));
+  makeExpandable(tr, ev.id, opened, () => detailRow(ev, 7));
   return tr;
 }
