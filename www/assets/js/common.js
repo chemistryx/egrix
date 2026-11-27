@@ -230,15 +230,18 @@ export function detailRow(item, colspan) {
  */
 export function makeExpandable(tr, key, opened, makeDetail) {
   tr.classList.add("row");
+  tr.classList.toggle("open", opened.has(key));
   tr.addEventListener("click", () => {
     const next = tr.nextElementSibling;
     if (opened.has(key)) {
       opened.delete(key);
+      tr.classList.remove("open");
       if (next && next.classList.contains("detail"))
         next.remove();
       return;
     }
     opened.add(key);
+    tr.classList.add("open");
     tr.after(makeDetail());
   });
 }

@@ -100,6 +100,12 @@ main {
   --icon: url("/assets/icons/search.svg");
 }
 
+.icon-help {
+  --icon: url("/assets/icons/help.svg");
+  width: 16px;
+  height: 16px;
+}
+
 .icon-arrow-left {
   --icon: url("/assets/icons/arrow-left.svg");
   width: 12px;
@@ -414,10 +420,12 @@ section h2 {
 }
 
 .filter-form .icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 32px;
   padding: 6px 0;
   color: var(--muted);
-  font-weight: 700;
 }
 
 .filter-error {
@@ -525,7 +533,7 @@ tr.fresh {
 
 /* 펼친 상세 행: 위에 판정 이유와 판단 근거 칩, 구분선 아래 프로세스 정보 */
 tr.detail td {
-  padding: 14px 16px 16px 40px;
+  padding: 14px 16px 16px 32px;
   background: var(--bg);
   white-space: normal;
 }
@@ -624,6 +632,35 @@ section.table-card {
 .table-card th,
 .table-card td {
   padding: 9px 16px;
+}
+
+/* 펼칠 수 있는 줄: 첫 칸 왼쪽 여백에 꺾쇠, 펼치면 아래로 회전 */
+.table-card th:first-child,
+.table-card td:first-child {
+  padding-left: 32px;
+}
+
+tr.row > td:first-child {
+  position: relative;
+}
+
+tr.row > td:first-child::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  width: 12px;
+  height: 12px;
+  margin-top: -6px;
+  --icon: url("/assets/icons/chevron-right.svg");
+  background-color: var(--faint);
+  -webkit-mask: var(--icon) center / contain no-repeat;
+  mask: var(--icon) center / contain no-repeat;
+  transition: transform 0.15s;
+}
+
+tr.row.open > td:first-child::before {
+  transform: rotate(90deg);
 }
 
 .list-end {
