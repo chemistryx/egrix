@@ -39,12 +39,6 @@ nav {
 .mode-badge {
   margin-left: auto;
   padding: 2px 10px;
-  border: 1px solid var(--review-border);
-  border-radius: 999px;
-  background: var(--review-bg);
-  color: var(--review);
-  font-size: 12px;
-  font-weight: 500;
 
   + .account {
     margin-left: 12px;
@@ -88,7 +82,34 @@ nav {
     }
   }
 
-  button {
+  .lang {
+    display: flex;
+    gap: 4px;
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--subtle);
+
+    button {
+      flex: 1;
+      padding: 4px 0;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--panel);
+      color: var(--text-soft);
+      @include button-base;
+      font-size: 12px;
+
+      &:hover {
+        background: var(--bg);
+      }
+
+      &.active {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+    }
+  }
+
+  form button {
     width: 100%;
     padding: 10px 14px;
     border: none;

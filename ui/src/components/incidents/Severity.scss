@@ -1,16 +1,22 @@
+// 점을 글자 줄 안에 두어 주변 글자와 기준선 정렬
 .severity {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
 
   &::before {
     content: "";
+    display: inline-block;
     width: 8px;
     height: 8px;
+    margin-right: 6px;
     border-radius: 50%;
     background: currentColor;
+    vertical-align: middle;
+  }
+
+  .report-meta & {
+    font-size: inherit;
   }
 }
 
@@ -27,7 +33,27 @@
   color: var(--pending-text);
 }
 
-.severity-state {
-  color: var(--muted);
-  font-size: 12px;
+.s-pending,
+.s-failed {
+  color: var(--faint);
+
+  &::before {
+    background: var(--allow-bar);
+  }
+}
+
+.s-pending::before {
+  animation: severity-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes severity-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .s-pending::before {
+    animation: none;
+  }
 }

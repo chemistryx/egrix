@@ -32,29 +32,9 @@ tr.detail td {
     }
   }
 
-  .signals {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 8px;
-  }
-
-  .why > .signals:first-child {
-    margin-top: 0;
-  }
-
-  .signal {
-    padding: 1px 8px;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: var(--panel);
-    color: var(--text-soft);
-    font-size: 12px;
-  }
-
   dl {
     display: grid;
-    grid-template-columns: 84px minmax(0, 1fr);
+    grid-template-columns: 96px minmax(0, 1fr);
     gap: 4px 14px;
     max-width: 1000px;
     margin: 14px 0 0;

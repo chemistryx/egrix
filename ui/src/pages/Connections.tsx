@@ -1,19 +1,21 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router";
+import { Chips } from "@/components/common/Chips";
 import { Icon } from "@/components/common/Icon";
 import { ConnectionTable } from "@/components/connections/ConnectionTable";
 import { useNow } from "@/hooks/now";
+import { useTranslation, type MessageKey } from "@/i18n";
 import { sortConnections } from "@/lib/connections";
 import { useLive } from "@/stores/live";
 import type { Connection, Verdict } from "@/types/api";
 
-const AGE_REFRESH_MS = 30000; // Open for를 다시 그리는 간격
+const AGE_REFRESH_MS = 30000; // 연결 시간을 다시 그리는 간격
 
-const CHIPS: [Verdict | "", string][] = [
-  ["", "All"],
-  ["REVIEW", "Review"],
-  ["PENDING", "Pending"],
-  ["ALLOW", "Allow"],
+const CHIPS: [Verdict | "", MessageKey][] = [
+  ["", "common.all"],
+  ["REVIEW", "tag.review"],
+  ["PENDING", "tag.pending"],
+  ["ALLOW", "tag.allow"],
 ];
 
 function matches(conn: Connection, query: string): boolean {
@@ -28,6 +30,7 @@ export function Connections() {
   const now = useNow(AGE_REFRESH_MS);
   const [verdict, setVerdict] = useState<Verdict | "">("");
   const [search, setSearch] = useState("");
+  const t = useTranslation();
   const [params] = useSearchParams();
   const openParam = params.get("open");
 
@@ -39,32 +42,28 @@ export function Connections() {
     return query === "" || matches(c, query);
   });
 
-  let empty = "Loading...";
+  let empty = t("common.loading");
   if (synced)
-    empty = list.length === 0 ? "No outbound connections."
-                              : "No matching connections.";
+    empty = list.length === 0 ? t("connections.none")
+                              : t("connections.noMatch");
 
   return (
     <main>
-      <title>Connections | egrix</title>
+      <title>{`${t("nav.connections")} | egrix`}</title>
       <div className="toolbar">
-        <div className="chips" role="group" aria-label="Filter by verdict">
-          {CHIPS.map(([v, label]) => (
-            <button key={label} type="button"
-                    className={v === verdict ? "active" : undefined}
-                    onClick={() => setVerdict(v)}>
-              {label}{" "}
-              <span>{v ? list.filter((c) => c.verdict === v).length
-                        : list.length}</span>
-            </button>
-          ))}
-        </div>
+        <Chips ariaLabel={t("field.verdict")} value={verdict} onSelect={setVerdict}
+               options={CHIPS.map(([v, label]) => ({
+                 value: v,
+                 label: t(label),
+                 count: v ? list.filter((c) => c.verdict === v).length
+                          : list.length,
+               }))} />
 
         <label className="filter-input search">
           <Icon name="search" />
           <input id="search" autoComplete="off" spellCheck={false}
-                 aria-label="Search connections"
-                 placeholder="Search process, user, destination"
+                 aria-label={t("connections.searchLabel")}
+                 placeholder={t("connections.search")}
                  value={search} onChange={(e) => setSearch(e.target.value)} />
         </label>
       </div>
@@ -72,7 +71,8 @@ export function Connections() {
       <section className="panel table-card">
         <ConnectionTable connections={shown} withUser fresh={fresh} now={now}
                          empty={empty}
-                         initialOpen={openParam ? Number(openParam) : undefined} />
+                         initialOpen={openParam ? Number(openParam)
+                                                : undefined} />
       </section>
     </main>
   );

@@ -1,28 +1,33 @@
-// "12s", "5m", "3h 12m", "2d 3h"
-export function formatAge(sec: number): string {
+import type { MessageKey, Translate } from "@/i18n";
+
+// "12s", "5m", "3h 12m", "2d 3h" (한국어 "3시간 12분")
+export function formatAge(sec: number, t: Translate): string {
   if (sec < 60)
-    return `${sec}s`;
+    return t("age.s", { n: sec });
   if (sec < 3600)
-    return `${Math.floor(sec / 60)}m`;
-  if (sec < 86400)
-    return `${Math.floor(sec / 3600)}h ${Math.floor(sec % 3600 / 60)}m`;
-  return `${Math.floor(sec / 86400)}d ${Math.floor(sec % 86400 / 3600)}h`;
+    return t("age.m", { n: Math.floor(sec / 60) });
+  if (sec < 86400) {
+    return t("age.hm", { h: Math.floor(sec / 3600),
+                        m: Math.floor(sec % 3600 / 60) });
+  }
+  return t("age.dh", { d: Math.floor(sec / 86400),
+                      h: Math.floor(sec % 86400 / 3600) });
 }
 
-// 초 -> "17 minutes", "3 hours 12 minutes", "2 days 3 hours"
-export function formatUptime(sec: number): string {
-  const units: [string, number][] = [
-    ["day", Math.floor(sec / 86400)],
-    ["hour", Math.floor(sec % 86400 / 3600)],
-    ["minute", Math.floor(sec % 3600 / 60)],
+// 초 -> "17 minutes", "3 hours 12 minutes", "2 days 3 hours" (큰 단위 두 개)
+export function formatUptime(sec: number, t: Translate): string {
+  const units: [MessageKey, MessageKey, number][] = [
+    ["time.day", "time.days", Math.floor(sec / 86400)],
+    ["time.hour", "time.hours", Math.floor(sec % 86400 / 3600)],
+    ["time.minute", "time.minutes", Math.floor(sec % 3600 / 60)],
   ];
-  const first = units.findIndex(([, n]) => n > 0);
+  const first = units.findIndex(([, , n]) => n > 0);
   if (first < 0)
-    return "under a minute";
+    return t("time.underMinute");
 
   return units.slice(first, first + 2)
-    .filter(([, n]) => n > 0)
-    .map(([unit, n]) => `${n} ${unit}${n === 1 ? "" : "s"}`)
+    .filter(([, , n]) => n > 0)
+    .map(([one, many, n]) => t(n === 1 ? one : many, { n }))
     .join(" ");
 }
 

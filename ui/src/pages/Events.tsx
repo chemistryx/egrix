@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Button } from "@/components/common/Button";
+import { Chips } from "@/components/common/Chips";
+import { FilterNameContext } from "@/components/common/FieldLabel";
 import { Icon } from "@/components/common/Icon";
+import { Tooltip } from "@/components/common/Tooltip";
 import { EventHead, EventRow } from "@/components/events/EventRow";
 import { toggleId } from "@/components/table/ExpandableRow";
 import { usePopover } from "@/hooks/popover";
+import { useTranslation, type MessageKey } from "@/i18n";
 import { classes } from "@/lib/classes";
 import { ApiError, api, withQuery } from "@/lib/client";
+import { FILTER_FIELDS } from "@/lib/fields";
 import { parseMessage, subscribeAfter, useLive } from "@/stores/live";
 import type { EgrixEvent, EventPage } from "@/types/api";
 import "./Events.scss";
@@ -14,14 +19,14 @@ import "./Events.scss";
 const PAGE_SIZE = 100;
 const VALIDATE_DELAY_MS = 300;
 
-const PRESETS: [string, string][] = [
-  ["All", ""],
-  ["Block", "event == BLOCK"],
-  ["Review", "event == REVIEW"],
-  ["Allow", "event == ALLOW"],
-  ["Pending", "event == PENDING"],
-  ["Action", "event == ACTION"],
-  ["Error", "event == ERROR"],
+const PRESETS: [MessageKey, string][] = [
+  ["common.all", ""],
+  ["tag.block", "event == BLOCK"],
+  ["tag.review", "event == REVIEW"],
+  ["tag.allow", "event == ALLOW"],
+  ["tag.pending", "event == PENDING"],
+  ["tag.action", "event == ACTION"],
+  ["tag.error", "event == ERROR"],
 ];
 
 interface Row {
@@ -35,6 +40,7 @@ export function Events() {
   const [params, setParams] = useSearchParams();
   const epoch = useLive((s) => s.epoch);
   const filter = params.get("filter") ?? "";
+  const t = useTranslation();
 
   const [input, setInput] = useState(filter);
   const [filterState, setFilterState] = useState<FilterState>("");
@@ -205,28 +211,24 @@ export function Events() {
 
   let endText = "";
   if (!loaded || loading)
-    endText = "Loading...";
+    endText = t("common.loading");
   else if (blocked)
-    endText = "Fix the filter to see events.";
+    endText = t("events.fixFilter");
   else if (rows.length === 0)
-    endText = filter ? "No matching events." : "No events yet.";
+    endText = filter ? t("events.noMatch") : t("events.none");
 
   return (
     <main>
-      <title>Events | egrix</title>
+      <title>{`${t("nav.events")} | egrix`}</title>
       <div className="toolbar">
-        <div className="chips" role="group" aria-label="Preset filters">
-          {PRESETS.map(([label, preset]) => (
-            <button key={label} type="button"
-                    className={preset === filter ? "active" : undefined}
-                    onClick={() => {
-                      setInput(preset);
-                      applyFilter(preset);
-                    }}>
-              {label}
-            </button>
-          ))}
-        </div>
+        <Chips ariaLabel={t("events.filterLabel")} value={filter}
+               options={PRESETS.map(([label, preset]) => ({
+                 value: preset, label: t(label),
+               }))}
+               onSelect={(preset) => {
+                 setInput(preset);
+                 applyFilter(preset);
+               }} />
 
         <form className="filter-form" ref={syntax.ref}
               onSubmit={(e) => {
@@ -236,41 +238,43 @@ export function Events() {
           <label className={classes("filter-input", filterState)}>
             <Icon name="filter" />
             <input id="filter" className="mono" autoComplete="off"
-                   spellCheck={false} aria-label="Filter expression"
-                   placeholder="Filter, e.g. event == BLOCK && dport == 4444"
+                   spellCheck={false} aria-label={t("events.filterLabel")}
+                   placeholder={t("events.filterPlaceholder")}
                    value={input} onChange={(e) => setInput(e.target.value)} />
           </label>
-          <Button type="submit" variant="primary">Apply</Button>
-          <Button variant="ghost" iconOnly aria-label="Filter syntax"
+          <Button type="submit" variant="primary">{t("events.apply")}</Button>
+          <Button variant="ghost" iconOnly aria-label={t("events.syntaxLabel")}
                   aria-expanded={syntax.open} onClick={syntax.toggle}>
             <Icon name="help" />
           </Button>
+          {filterError && !syntax.open && (
+            <p className="filter-error" role="alert">{filterError}</p>
+          )}
           {syntax.open && <SyntaxHelp />}
         </form>
       </div>
-      {filterError && <p className="filter-error">{filterError}</p>}
 
-      <section className="panel table-card">
-        <table>
-          <EventHead />
-          <tbody>
-            {rows.map(({ ev, fresh }) => (
-              <EventRow key={ev.id} ev={ev} fresh={fresh} withDate
-                        open={opened.has(ev.id)}
-                        onToggle={() => setOpened((s) => toggleId(s, ev.id))} />
-            ))}
-          </tbody>
-        </table>
-        <p className="list-end" ref={listEnd}>{endText}</p>
-      </section>
+      <FilterNameContext value={true}>
+        <section className="panel table-card">
+          <table>
+            <EventHead />
+            <tbody>
+              {rows.map(({ ev, fresh }) => (
+                <EventRow key={ev.id} ev={ev} fresh={fresh} withDate
+                          open={opened.has(ev.id)}
+                          onToggle={() => setOpened((s) => toggleId(s, ev.id))} />
+              ))}
+            </tbody>
+          </table>
+          <p className="list-end" ref={listEnd}>{endText}</p>
+        </section>
+      </FilterNameContext>
     </main>
   );
 }
 
 function SyntaxHelp() {
-  const fields = ["event", "process", "pid", "user", "exe", "cmdline",
-                  "source", "destination", "sport", "dport", "category",
-                  "judge", "confidence", "message"];
+  const t = useTranslation();
   const operators = ["==", "!=", "contains", "<", "<=", ">", ">=", "&&",
                      "||", "!", "and", "or", "not", "( )"];
   const examples = [
@@ -280,18 +284,20 @@ function SyntaxHelp() {
   ];
   return (
     <div className="popover syntax">
-      <h3>Fields</h3>
+      <h3>{t("events.fields")}</h3>
       <div className="tokens">
-        {fields.map((f) => <code key={f}>{f}</code>)}
+        {FILTER_FIELDS.map(([name, key]) => (
+          <Tooltip key={name} text={t(key)}><code>{name}</code></Tooltip>
+        ))}
       </div>
-      <h3>Operators</h3>
+      <h3>{t("events.operators")}</h3>
       <div className="tokens">
         {operators.map((op) => <code key={op}>{op}</code>)}
       </div>
-      <h3>Examples</h3>
+      <h3>{t("events.examples")}</h3>
       <ul className="examples">
         {examples.map((ex) => <li key={ex}><code>{ex}</code></li>)}
-        <li><code>curl</code> <span>A bare word searches all text</span></li>
+        <li><code>curl</code> <span>{t("events.bareWord")}</span></li>
       </ul>
     </div>
   );

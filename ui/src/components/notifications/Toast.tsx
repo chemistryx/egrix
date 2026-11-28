@@ -2,10 +2,13 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { Link } from "react-router";
 import { Toaster, toast } from "sonner";
 import { Button } from "@/components/common/Button";
+import { CodeText } from "@/components/common/CodeText";
 import { Icon } from "@/components/common/Icon";
 import {
   ReviewActions, type ReviewAction,
 } from "@/components/connections/ReviewActions";
+import { localized, useLang, useTranslation, type MessageKey } from "@/i18n";
+import { summaryTitle } from "@/lib/incidents";
 import { useLive } from "@/stores/live";
 import type { EgrixEvent, IncidentSummary } from "@/types/api";
 import "./Toast.scss";
@@ -38,7 +41,10 @@ function ReviewToast({ id, ev }: { id: string | number; ev: EgrixEvent }) {
   const conn = useLive((s) => s.connections[ev.conn_id]);
   const [decided, setDecided] = useState<ReviewAction | null>(null);
   const [confirming, setConfirming] = useState(false);
-  const result = resultText(decided, conn?.verdict, conn?.source);
+  const lang = useLang((s) => s.lang);
+  const t = useTranslation();
+  const resultKey = resultText(decided, conn?.verdict, conn?.source);
+  const result = resultKey === null ? null : t(resultKey);
 
   useEffect(() => {
     if (result === null)
@@ -50,22 +56,29 @@ function ReviewToast({ id, ev }: { id: string | number; ev: EgrixEvent }) {
   return (
     <div className="toast">
       <div className="toast-head">
-        <strong>Review needed</strong>
-        <Button variant="ghost" size="sm" iconOnly aria-label="Dismiss"
+        <strong>{t("review.needed")}</strong>
+        <Button variant="ghost" size="sm" iconOnly
+                aria-label={t("common.dismiss")}
                 onClick={() => toast.dismiss(id)}>
           <Icon name="close" />
         </Button>
       </div>
-      <div className="toast-target">
-        <span>{ev.process}</span>
-        <span className="mono muted">{ev.remote}</span>
-      </div>
+      <dl className="toast-meta">
+        <dt>{t("field.process")}</dt>
+        <dd>{ev.process} ({ev.pid})</dd>
+        <dt>{t("field.destination")}</dt>
+        <dd className="mono">{ev.remote}</dd>
+      </dl>
       {confirming && result === null
         ? <p className="toast-reason">
-            <strong className="toast-confirm">Block this connection?</strong>
-            {" "}Kills the process and blocks the destination.
+            <strong className="toast-confirm">
+              {t("review.confirmTitle")}
+            </strong>
+            {" "}{t("review.confirmBody")}
           </p>
-        : <p className="toast-reason">{ev.reason}</p>}
+        : <p className="toast-reason">
+            <CodeText text={localized(lang, ev.reason, ev.reason_ko)} />
+          </p>}
       {result === null
         ? <ReviewActions connId={ev.conn_id} compact onDecided={setDecided}
                          onConfirm={setConfirming} />
@@ -74,18 +87,18 @@ function ReviewToast({ id, ev }: { id: string | number; ev: EgrixEvent }) {
   );
 }
 
-// 결정 결과 문구, 아직 결정 전이면 null
+// 결정 결과 문구 키, 아직 결정 전이면 null
 function resultText(decided: ReviewAction | null, verdict?: string,
-                    source?: string): string | null {
+                    source?: string): MessageKey | null {
   if (decided === "block" || verdict === "BLOCK")
-    return "Blocked.";
+    return "review.resultBlocked";
   if (decided === "allow")
-    return "Allowed.";
+    return "review.resultAllowed";
   if (verdict === "ALLOW")
-    return source === "timeout" ? "No decision in time, allowed."
-                                : "Allowed.";
+    return source === "timeout" ? "review.resultTimeout"
+                                : "review.resultAllowed";
   if (verdict === undefined)
-    return "Connection closed.";
+    return "review.resultClosed";
   return null;
 }
 
@@ -101,23 +114,30 @@ function IncidentToast({ id, item }: {
   id: string | number;
   item: IncidentSummary;
 }) {
+  const lang = useLang((s) => s.lang);
+  const t = useTranslation();
+  const type = summaryTitle(item, lang, t);
   return (
     <div className="toast">
       <div className="toast-head blocked">
-        <strong>Blocked</strong>
-        <Button variant="ghost" size="sm" iconOnly aria-label="Dismiss"
+        <strong>{t("common.blocked")}</strong>
+        <Button variant="ghost" size="sm" iconOnly
+                aria-label={t("common.dismiss")}
                 onClick={() => toast.dismiss(id)}>
           <Icon name="close" />
         </Button>
       </div>
-      <div className="toast-target">
-        <span>{item.process}</span>
-        <span className="mono muted">{item.remote}</span>
-      </div>
-      <p className="toast-detail">{item.category || item.source}</p>
+      <dl className="toast-meta">
+        <dt>{t("incident.type")}</dt>
+        <dd>{type}</dd>
+        <dt>{t("field.process")}</dt>
+        <dd>{item.process} ({item.pid})</dd>
+        <dt>{t("field.destination")}</dt>
+        <dd className="mono">{item.remote}</dd>
+      </dl>
       <Link className="toast-link" to={`/incidents/${item.id}`}
             onClick={() => toast.dismiss(id)}>
-        View incident report
+        {t("incident.viewReport")}
       </Link>
     </div>
   );

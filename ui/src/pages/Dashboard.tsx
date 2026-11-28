@@ -3,8 +3,11 @@ import { Link } from "react-router";
 import { ActivityChart } from "@/components/charts/ActivityChart";
 import { SparklineChart } from "@/components/charts/SparklineChart";
 import { Badge } from "@/components/common/Badge";
+import { CodeText } from "@/components/common/CodeText";
+import { Tooltip } from "@/components/common/Tooltip";
 import { ConnectionTable } from "@/components/connections/ConnectionTable";
 import { useNow } from "@/hooks/now";
+import { localized, useLang, useTranslation } from "@/i18n";
 import { classes } from "@/lib/classes";
 import { api, withQuery } from "@/lib/client";
 import { sortConnections } from "@/lib/connections";
@@ -19,11 +22,12 @@ import "./Dashboard.scss";
 const MAX_CONNECTIONS = 8;
 const MAX_ATTENTION = 20;
 const ATTENTION_FILTER = "event == BLOCK || event == REVIEW";
-const AGE_REFRESH_MS = 30000; // Open for, 분 경계 다시 그리는 간격
+const AGE_REFRESH_MS = 30000; // 연결 시간, 분 경계 다시 그리는 간격
 
 const ATTENTION_LINK = withQuery("/events", { filter: ATTENTION_FILTER });
 
 export function Dashboard() {
+  const t = useTranslation();
   const connections = useLive((s) => s.connections);
   const fresh = useLive((s) => s.fresh);
   const synced = useLive((s) => s.synced);
@@ -33,7 +37,7 @@ export function Dashboard() {
   const [attention, setAttention] = useState<EgrixEvent[] | null>(null);
 
   /**
-   * 스트림이 (다시) 열리면 Needs attention과 통계를 새로 조회
+   * 스트림이 (다시) 열리면 확인 필요 목록과 통계를 새로 조회
    * 조회 중에 도착한 이벤트는 모아 두었다가 조회 결과 이후 것만 반영
    */
   useEffect(() => {
@@ -82,17 +86,20 @@ export function Dashboard() {
 
   return (
     <main>
-      <title>Dashboard | egrix</title>
+      <title>{`${t("nav.dashboard")} | egrix`}</title>
       <div className="cards">
-        <Card title="Connections" period="now"
+        <Card title={t("dashboard.connections")} period={t("dashboard.now")}
               value={synced ? list.length : "-"}
               values={liveSeries("conns", list.length)} />
-        <Card title="Pending" period="now" value={synced ? pending : "-"}
+        <Card title={t("tag.pending")} period={t("dashboard.now")}
+              value={synced ? pending : "-"}
               values={liveSeries("pending", pending)} />
-        <Card title="Blocked" period="last 60m" variant="block"
+        <Card title={t("common.blocked")} period={t("dashboard.last60m")}
+              variant="block"
               value={stats.loaded ? sum(minutes, "block") : "-"}
               values={series(minutes, "block")} />
-        <Card title="Review" period="last 60m" variant="review"
+        <Card title={t("tag.review")} period={t("dashboard.last60m")}
+              variant="review"
               value={stats.loaded ? sum(minutes, "review") : "-"}
               values={series(minutes, "review")} />
       </div>
@@ -100,12 +107,12 @@ export function Dashboard() {
       <div className="row-split">
         <section className="panel activity">
           <div className="section-head">
-            <h2>Activity</h2>
-            <span className="sub">per minute, last 60m</span>
+            <h2>{t("dashboard.activity")}</h2>
+            <span className="sub">{t("dashboard.activitySub")}</span>
             <div className="legend">
-              <span><i className="bar-allow" />allow</span>
-              <span><i className="bar-review" />review</span>
-              <span><i className="bar-block" />block</span>
+              <span><i className="bar-allow" />{t("tag.allow")}</span>
+              <span><i className="bar-review" />{t("tag.review")}</span>
+              <span><i className="bar-block" />{t("tag.block")}</span>
             </div>
           </div>
           <ActivityChart minutes={minutes} />
@@ -113,8 +120,10 @@ export function Dashboard() {
 
         <section className="panel table-card attention">
           <div className="card-title">
-            <h2>Needs attention</h2>
-            <Link className="more" to={ATTENTION_LINK}>Open in Events</Link>
+            <h2>{t("dashboard.needsAttention")}</h2>
+            <Link className="more" to={ATTENTION_LINK}>
+              {t("dashboard.openInEvents")}
+            </Link>
           </div>
           <div className="attention-list">
             {(attention ?? []).map((ev) => (
@@ -124,22 +133,24 @@ export function Dashboard() {
             ))}
           </div>
           <p className="list-end">
-            {attention === null ? "Loading..."
-              : attention.length === 0 ? "Nothing to review." : ""}
+            {attention === null ? t("common.loading")
+              : attention.length === 0 ? t("dashboard.nothingToReview") : ""}
           </p>
         </section>
       </div>
 
       <section className="panel table-card">
         <div className="card-title">
-          <h2>Open connections</h2>
+          <h2>{t("dashboard.openConnections")}</h2>
           <span className="count">{list.length}</span>
-          <Link className="more" to="/connections">View all</Link>
+          <Link className="more" to="/connections">
+            {t("dashboard.viewAll")}
+          </Link>
         </div>
         <ConnectionTable
           connections={sortConnections(list).slice(0, MAX_CONNECTIONS)}
           withUser={false} fresh={fresh} now={now}
-          empty={synced ? "No outbound connections." : "Loading..."} />
+          empty={synced ? t("connections.none") : t("common.loading")} />
       </section>
     </main>
   );
@@ -165,7 +176,9 @@ function AttentionItem({ ev, awaiting }: {
   ev: EgrixEvent;
   awaiting: boolean;
 }) {
-  const reason = ev.reason || ev.message;
+  const lang = useLang((s) => s.lang);
+  const t = useTranslation();
+  const reason = localized(lang, ev.reason, ev.reason_ko) || ev.message;
   return (
     <div className="attention-item">
       <Badge tag={ev.tag} />
@@ -175,10 +188,12 @@ function AttentionItem({ ev, awaiting }: {
           <span className="mono muted">{ev.remote}</span>
           <span className="time">{eventTime(ev.time, false)}</span>
         </div>
-        <div className="reason" title={reason}>{reason}</div>
+        <Tooltip text={reason}>
+          <div className="reason"><CodeText text={reason} /></div>
+        </Tooltip>
         {awaiting && (
           <Link className="awaiting" to={`/connections?open=${ev.conn_id}`}>
-            Awaiting decision
+            {t("dashboard.awaitingDecision")}
           </Link>
         )}
       </div>

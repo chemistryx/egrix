@@ -1,0 +1,17 @@
+.tooltip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 100;
+  max-width: 360px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: rgba(31, 35, 40, 0.88);
+  color: #ffffff;
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  pointer-events: none;
+  visibility: hidden;
+}

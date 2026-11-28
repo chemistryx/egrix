@@ -1,8 +1,11 @@
 import { Link } from "react-router";
 import { Badge } from "@/components/common/Badge";
+import { CodeText } from "@/components/common/CodeText";
+import { Tooltip } from "@/components/common/Tooltip";
 import { ReviewActions } from "@/components/connections/ReviewActions";
 import { DetailRow } from "@/components/table/DetailRow";
 import { ExpandableRow } from "@/components/table/ExpandableRow";
+import { localized, useLang, useTranslation } from "@/i18n";
 import { eventTime } from "@/lib/format";
 import { useLive } from "@/stores/live";
 import type { Connection, EgrixEvent, IncidentSummary } from "@/types/api";
@@ -10,16 +13,17 @@ import type { Connection, EgrixEvent, IncidentSummary } from "@/types/api";
 export const EVENT_COLUMNS = 7;
 
 export function EventHead() {
+  const t = useTranslation();
   return (
     <thead>
       <tr>
-        <th>Time</th>
-        <th>Event</th>
-        <th>Process</th>
-        <th>PID</th>
-        <th>Destination</th>
-        <th>Category</th>
-        <th>Message</th>
+        <th>{t("field.time")}</th>
+        <th>{t("field.event")}</th>
+        <th>{t("field.process")}</th>
+        <th>{t("field.pid")}</th>
+        <th>{t("field.destination")}</th>
+        <th>{t("field.category")}</th>
+        <th>{t("field.message")}</th>
       </tr>
     </thead>
   );
@@ -37,7 +41,8 @@ export function EventRow({
   incidentLink?: boolean; // ACTION 상세 행의 보고서 링크 (보고서 화면에서는 끔)
 }) {
   // 판정 이벤트는 판정 이유, 그 외(PENDING, ACTION, ERROR)는 메시지
-  const message = ev.reason || ev.message;
+  const lang = useLang((s) => s.lang);
+  const message = localized(lang, ev.reason, ev.reason_ko) || ev.message;
   const conn = useLive((s) => ev.tag === "REVIEW"
                               ? s.connections[ev.conn_id] : undefined);
   const incidentId = useLive((s) => incidentLink && ev.tag === "ACTION"
@@ -53,11 +58,13 @@ export function EventRow({
         <>
           <td className="time">{eventTime(ev.time, withDate, withMs)}</td>
           <td><Badge tag={ev.tag} /></td>
-          <td className="proc" title={ev.exe}>{ev.process}</td>
+          <Tooltip text={ev.exe}><td className="proc">{ev.process}</td></Tooltip>
           <td className="mono muted">{ev.pid}</td>
           <td className="mono">{ev.remote}</td>
           <td>{ev.category || "-"}</td>
-          <td className="msg" title={message}>{message}</td>
+          <Tooltip text={message}>
+            <td className="msg"><CodeText text={message} /></td>
+          </Tooltip>
         </>
       }
       detail={
@@ -73,17 +80,21 @@ function incidentActions(conn: Connection | undefined,
                          incidentId: number | undefined) {
   if (conn?.verdict === "REVIEW")
     return <ReviewActions connId={conn.id} />;
-  if (incidentId !== undefined) {
-    return (
-      <Link className="incident-link" to={`/incidents/${incidentId}`}>
-        View incident report
-      </Link>
-    );
-  }
+  if (incidentId !== undefined)
+    return <IncidentLink id={incidentId} />;
   return null;
 }
 
 function findIncident(incidents: Record<number, IncidentSummary> | null,
                       connId: number): number | undefined {
   return Object.values(incidents ?? {}).find((i) => i.conn_id === connId)?.id;
+}
+
+function IncidentLink({ id }: { id: number }) {
+  const t = useTranslation();
+  return (
+    <Link className="incident-link" to={`/incidents/${id}`}>
+      {t("events.viewIncident")}
+    </Link>
+  );
 }

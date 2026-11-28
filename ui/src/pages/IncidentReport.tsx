@@ -1,12 +1,17 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import { Button } from "@/components/common/Button";
+import { CodeText } from "@/components/common/CodeText";
+import { FieldLabel } from "@/components/common/FieldLabel";
 import { Icon } from "@/components/common/Icon";
+import { Pill, PillList } from "@/components/common/Pill";
+import { Tooltip } from "@/components/common/Tooltip";
 import { EventHead, EventRow } from "@/components/events/EventRow";
 import { Severity } from "@/components/incidents/Severity";
 import { toggleId } from "@/components/table/ExpandableRow";
 import { Chain } from "@/components/table/DetailRow";
 import { ApiError, api } from "@/lib/client";
+import { localized, useLang, useTranslation, type MessageKey } from "@/i18n";
 import { eventTime } from "@/lib/format";
 import { reportTitle } from "@/lib/incidents";
 import { useLive } from "@/stores/live";
@@ -18,7 +23,9 @@ export function IncidentReport() {
   // 목록의 분석 상태가 바뀌면(분석 완료) 다시 조회
   const state = useLive((s) => s.incidents?.[id]?.analysis_state);
   const [incident, setIncident] = useState<Incident | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<MessageKey | "">("");
+  const lang = useLang((s) => s.lang);
+  const t = useTranslation();
 
   useEffect(() => {
     api.get<Incident>("/api/incidents", { params: { id } })
@@ -27,21 +34,21 @@ export function IncidentReport() {
         setError("");
       })
       .catch((e) => setError(e instanceof ApiError && e.status === 404
-                             ? "Incident not found." : "Request failed."));
+                             ? "incident.notFound" : "common.requestFailed"));
   }, [id, state]);
 
   if (incident === null) {
     return (
       <main>
         <BackLink />
-        <p className="list-end">{error || "Loading..."}</p>
+        <p className="list-end">{t(error || "common.loading")}</p>
       </main>
     );
   }
 
   return (
     <main className="report">
-      <title>{`${reportTitle(incident)} | egrix`}</title>
+      <title>{`${reportTitle(incident, lang, t)} | egrix`}</title>
       <BackLink />
       <Header incident={incident} />
       <Analysis incident={incident} />
@@ -57,15 +64,18 @@ export function IncidentReport() {
 }
 
 function BackLink() {
+  const t = useTranslation();
   return (
     <Link className="back" to="/incidents">
       <Icon name="arrow-left" />
-      Incidents
+      {t("incident.back")}
     </Link>
   );
 }
 
 function Header({ incident }: { incident: Incident }) {
+  const lang = useLang((s) => s.lang);
+  const t = useTranslation();
   const download = () => {
     const text = JSON.stringify(incident, null, 2);
     const url = URL.createObjectURL(new Blob([text],
@@ -81,78 +91,84 @@ function Header({ incident }: { incident: Incident }) {
     <div className="report-head">
       <div>
         <h1>
-          {reportTitle(incident)}
+          {reportTitle(incident, lang, t)}
           <span className="report-id">#{incident.id}</span>
         </h1>
         <dl className="report-meta">
           {incident.analysis_state !== "none" && (
             <>
-              <dt>Severity</dt>
+              <dt>{t("field.severity")}</dt>
               <dd>
                 <Severity severity={incident.analysis?.severity ?? null}
                           state={incident.analysis_state} />
               </dd>
             </>
           )}
-          <dt>Process</dt>
+          <dt>{t("field.process")}</dt>
           <dd>{incident.process} ({incident.pid})</dd>
-          <dt>Destination</dt>
+          <dt>{t("field.destination")}</dt>
           <dd className="mono">{incident.remote}</dd>
-          <dt>Recorded</dt>
+          <dt>{t("incident.recorded")}</dt>
           <dd>{eventTime(incident.time, true)}</dd>
         </dl>
       </div>
-      <Button onClick={download}>Download JSON</Button>
+      <Button onClick={download}>{t("incident.download")}</Button>
     </div>
   );
 }
 
 function Analysis({ incident }: { incident: Incident }) {
+  const lang = useLang((s) => s.lang);
+  const t = useTranslation();
   const a = incident.analysis;
   let body: ReactNode;
   if (a !== null) {
+    const actions = lang === "ko" && a.actions_ko.length > 0
+      ? a.actions_ko : a.actions_en;
     body = (
       <>
-        <p>{a.summary_en}</p>
-        <h4>Impact</h4>
-        <p>{a.impact_en}</p>
+        <p><CodeText text={localized(lang, a.summary_en, a.summary_ko)} /></p>
+        <h4>{t("incident.impact")}</h4>
+        <p><CodeText text={localized(lang, a.impact_en, a.impact_ko)} /></p>
         {a.mitre.length > 0 && (
           <>
-            <h4>MITRE ATT&CK</h4>
-            <div className="chips-static">
-              {a.mitre.map((t) => <span key={t} className="mono">{t}</span>)}
-            </div>
+            <h4>{t("incident.mitre")}</h4>
+            <PillList>
+              {a.mitre.map((id) => <Pill key={id} className="mono">{id}</Pill>)}
+            </PillList>
           </>
         )}
-        <h4>Recommended checks</h4>
-        <ol>{a.actions_en.map((x, i) => <li key={i}>{x}</li>)}</ol>
+        <h4>{t("incident.checks")}</h4>
+        <ol>
+          {actions.map((x, i) => <li key={i}><CodeText text={x} /></li>)}
+        </ol>
       </>
     );
   } else {
-    const text = {
-      none: "LLM analysis is not available (no API key).",
-      pending: "Analyzing the incident...",
-      failed: "Analysis failed.",
-      done: "",
-    }[incident.analysis_state];
-    body = <p className="muted">{text}</p>;
+    const key = ({
+      none: "incident.analysisNone",
+      pending: "incident.analysisPending",
+      failed: "incident.analysisFailed",
+      done: null,
+    } as const)[incident.analysis_state];
+    body = <p className="muted">{key ? t(key) : ""}</p>;
   }
 
   return (
     <section className="panel analysis">
-      <h2>Analysis</h2>
+      <h2>{t("incident.analysis")}</h2>
       {body}
     </section>
   );
 }
 
-function Fields({ rows }: { rows: [string, ReactNode][] }) {
+function Fields({ rows }: { rows: [MessageKey, ReactNode][] }) {
   return (
     <dl className="fields">
       {rows.filter(([, v]) => v !== "" && v !== null && v !== undefined)
-           .map(([k, v]) => (
-             <div key={k} className="field">
-               <dt>{k}</dt>
+           .map(([label, v]) => (
+             <div key={label} className="field">
+               <dt><FieldLabel label={label} /></dt>
                <dd>{v}</dd>
              </div>
            ))}
@@ -161,73 +177,85 @@ function Fields({ rows }: { rows: [string, ReactNode][] }) {
 }
 
 function Overview({ incident }: { incident: Incident }) {
+  const t = useTranslation();
   return (
     <section className="panel">
-      <h2>Connection</h2>
+      <h2>{t("incident.connection")}</h2>
       <Fields rows={[
-        ["process", `${incident.process} (${incident.pid})`],
-        ["user", incident.user],
-        ["exe", incident.exe],
-        ["parent", incident.parent && <Chain parent={incident.parent} />],
-        ["cwd", incident.cwd],
-        ["source", incident.local],
-        ["destination", incident.remote],
+        ["field.process", `${incident.process} (${incident.pid})`],
+        ["field.user", incident.user],
+        ["field.exe", <span className="mono">{incident.exe}</span>],
+        ["field.parent",
+         incident.parent && <Chain parent={incident.parent} />],
+        ["field.cwd", <span className="mono">{incident.cwd}</span>],
+        ["field.source", <span className="mono">{incident.local}</span>],
+        ["field.destination",
+         <span className="mono">{incident.remote}</span>],
       ]} />
     </section>
   );
 }
 
 function Judgement({ incident }: { incident: Incident }) {
+  const lang = useLang((s) => s.lang);
+  const t = useTranslation();
   const j = incident.judgement;
   return (
     <section className="panel">
-      <h2>Judgement</h2>
-      <p className="judgement-reason">{j.reason}</p>
+      <h2>{t("incident.judgement")}</h2>
+      <p className="judgement-reason">
+        <CodeText text={localized(lang, j.reason, j.reason_ko)} />
+      </p>
       <Fields rows={[
-        ["blocked by", j.source],
-        ["confidence", j.confidence.toFixed(2)],
-        ["category", j.category],
+        ["field.judgedBy", j.source],
+        ["field.confidence", j.confidence.toFixed(2)],
+        ["field.category", <span className="mono">{j.category}</span>],
       ]} />
-      {j.signals.length > 0 && (
-        <div className="chips-static">
-          {j.signals.map((s, i) => <span key={i}>{s}</span>)}
-        </div>
-      )}
     </section>
   );
 }
 
 function Response({ incident }: { incident: Incident }) {
+  const t = useTranslation();
   const r = incident.response;
   return (
     <section className="panel">
-      <h2>Response</h2>
+      <h2>{t("incident.response")}</h2>
       <Fields rows={[
-        ["processes", `${r.killed} of ${r.victims} killed`],
-        ["nft", r.nft && `${r.nft.target} ${r.nft.ok ? "blocked" : "failed"}`],
-        ["expires", r.nft?.ok ? eventTime(r.nft.expires, true) : ""],
-        ["blocklist", r.blocklisted
-          ? "Program added, other destinations are also blocked" : ""],
+        ["incident.mode",
+         t(r.monitor ? "layout.monitorOnly" : "incident.enforcing")],
+        ["field.killed", t("incident.killedOf",
+                           { killed: r.killed, total: r.victims })],
+        ["incident.nft", r.nft === null ? "-"
+          : <span className="mono">
+              {r.nft.ok ? r.nft.target
+                        : t("incident.nftFailed", { target: r.nft.target })}
+            </span>],
+        ["incident.expires",
+         r.nft?.ok ? eventTime(r.nft.expires, true) : ""],
+        ["incident.blocklisted",
+         t(r.blocklisted ? "incident.yes" : "incident.no")],
       ]} />
     </section>
   );
 }
 
-// 종료 대상 프로세스: 연결을 가진 프로세스와 자손, 결과는 Killed 칸
+// 종료 대상 프로세스: 연결을 가진 프로세스와 자손
 function Processes({ list }: { list: IncidentProcess[] }) {
+  const t = useTranslation();
   return (
     <section className="panel table-card processes">
-      <div className="card-title"><h2>Target processes</h2></div>
+      <div className="card-title"><h2>{t("incident.targets")}</h2></div>
       <table>
         <thead>
           <tr>
-            <th>PID</th>
-            <th>PPID</th>
-            <th>Process</th>
-            <th>User</th>
-            <th>Command line</th>
-            <th>Connections</th>
-            <th>Killed</th>
+            <th>{t("field.pid")}</th>
+            <th>{t("field.ppid")}</th>
+            <th>{t("field.process")}</th>
+            <th>{t("field.user")}</th>
+            <th>{t("field.cmdline")}</th>
+            <th>{t("field.connections")}</th>
+            <th>{t("field.killed")}</th>
           </tr>
         </thead>
         <tbody>
@@ -235,20 +263,31 @@ function Processes({ list }: { list: IncidentProcess[] }) {
             <tr key={p.pid}>
               <td className="mono">{p.pid}</td>
               <td className="mono muted">{p.ppid ?? "-"}</td>
-              <td className="proc" title={p.exe}>
-                {p.process ?? "-"}
-                {p.exe_deleted && <span className="tag">deleted exe</span>}
-              </td>
+              <Tooltip text={p.exe}>
+                <td className="proc">
+                  {p.process ?? "-"}
+                  {p.exe_deleted && (
+                    <Tooltip text={t("incident.exeDeletedHint")}>
+                      <Pill tone="subtle">{t("incident.exeDeleted")}</Pill>
+                    </Tooltip>
+                  )}
+                </td>
+              </Tooltip>
               <td>{p.user ?? "-"}</td>
-              <td className="mono cmd" title={p.cmdline}>{p.cmdline || "-"}</td>
+              <Tooltip text={p.cmdline}>
+                <td className="mono cmd">{p.cmdline || "-"}</td>
+              </Tooltip>
               <td className="mono">{p.connections.join(", ") || "-"}</td>
-              <td>{p.killed === null ? "-" : p.killed ? "Yes" : "No"}</td>
+              <td>
+                {p.killed === null ? "-"
+                  : t(p.killed ? "incident.yes" : "incident.no")}
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
       <p className="list-end">
-        {list.length === 0 ? "No process information." : ""}
+        {list.length === 0 ? t("incident.noProcesses") : ""}
       </p>
     </section>
   );
@@ -256,9 +295,10 @@ function Processes({ list }: { list: IncidentProcess[] }) {
 
 function Timeline({ incident }: { incident: Incident }) {
   const [opened, setOpened] = useState<Set<number>>(() => new Set());
+  const t = useTranslation();
   return (
     <section className="panel table-card">
-      <div className="card-title"><h2>Timeline</h2></div>
+      <div className="card-title"><h2>{t("incident.timeline")}</h2></div>
       <table>
         <EventHead />
         <tbody>
@@ -271,7 +311,7 @@ function Timeline({ incident }: { incident: Incident }) {
         </tbody>
       </table>
       <p className="list-end">
-        {incident.timeline.length === 0 ? "No related events." : ""}
+        {incident.timeline.length === 0 ? t("incident.noEvents") : ""}
       </p>
     </section>
   );

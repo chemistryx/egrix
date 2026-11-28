@@ -1,0 +1,31 @@
+.pill {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--text-soft);
+  font-size: 12px;
+}
+
+.pill-outline {
+  border-color: var(--border);
+  background: var(--panel);
+}
+
+.pill-subtle {
+  background: var(--subtle);
+  font-weight: 500;
+}
+
+.pill-review {
+  border-color: var(--review-border);
+  background: var(--review-bg);
+  color: var(--review);
+  font-weight: 500;
+}
+
+.pill-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

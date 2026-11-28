@@ -55,6 +55,7 @@ body {
   color: var(--text);
   font: 14px/1.5 "Pretendard Variable", -apple-system, "Segoe UI", Roboto,
     sans-serif;
+  word-break: keep-all; // 한글 단어 중간 줄바꿈 방지
 }
 
 h1,
@@ -144,40 +145,6 @@ main {
   gap: 12px;
 }
 
-.chips {
-  display: flex;
-  @include panel;
-  overflow: hidden;
-
-  button {
-    padding: 5px 12px;
-    border: none;
-    background: var(--panel);
-    color: var(--text-soft);
-    @include button-base;
-    font-size: 13px;
-
-    & + button {
-      border-left: 1px solid var(--border);
-    }
-
-    &:hover {
-      background: var(--bg);
-    }
-
-    &.active {
-      background: var(--subtle);
-      color: var(--text);
-    }
-
-    span {
-      margin-left: 2px;
-      color: var(--muted);
-      font-weight: 400;
-    }
-  }
-}
-
 .filter-input {
   display: flex;
   align-items: center;
@@ -198,7 +165,12 @@ main {
     outline: none;
     background: transparent;
     color: var(--text);
+    font-family: inherit;
     font-size: 13px;
+
+    &.mono {
+      font-family: $mono;
+    }
   }
 
   &.valid {

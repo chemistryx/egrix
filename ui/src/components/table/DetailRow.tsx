@@ -1,5 +1,8 @@
 import { Fragment, type ReactNode } from "react";
+import { CodeText } from "@/components/common/CodeText";
+import { FieldLabel } from "@/components/common/FieldLabel";
 import { Icon } from "@/components/common/Icon";
+import { localized, useLang, type MessageKey } from "@/i18n";
 import type { Connection, EgrixEvent } from "@/types/api";
 import "./DetailRow.scss";
 
@@ -8,22 +11,23 @@ export function DetailRow({ item, colSpan, actions }: {
   colSpan: number;
   actions?: ReactNode;
 }) {
-  const text = item.reason || ("message" in item ? item.message : "");
-  const signals = item.signals ?? [];
+  const lang = useLang((s) => s.lang);
+  const text = localized(lang, item.reason, item.reason_ko) ||
+               ("message" in item ? item.message : "");
 
   // 연결 표에 칸이 있는 user, judge, confidence는 이벤트에서만 표시
   const isEvent = "tag" in item;
   const llm = item.source?.startsWith("LLM") ?? false;
-  const fields: [string, ReactNode][] = [
-    ["user", isEvent && item.user],
-    ["exe", item.exe],
-    ["comm", item.comm !== item.process && item.comm],
-    ["cmdline", item.cmdline],
-    ["parent", item.parent && <Chain parent={item.parent} />],
-    ["cwd", item.cwd],
-    ["source", item.local],
-    ["judge", isEvent && item.source],
-    ["confidence", isEvent && llm && item.confidence?.toFixed(2)],
+  const fields: [MessageKey, ReactNode][] = [
+    ["field.user", isEvent && item.user],
+    ["field.exe", item.exe],
+    ["field.comm", item.comm !== item.process && item.comm],
+    ["field.cmdline", item.cmdline],
+    ["field.parent", item.parent && <Chain parent={item.parent} />],
+    ["field.cwd", item.cwd],
+    ["field.source", item.local],
+    ["field.judgedBy", isEvent && item.source],
+    ["field.confidence", isEvent && llm && item.confidence?.toFixed(2)],
   ];
 
   return (
@@ -31,19 +35,12 @@ export function DetailRow({ item, colSpan, actions }: {
       <td colSpan={colSpan}>
         {actions}
         <div className="why">
-          {text && <p className="reason">{text}</p>}
-          {signals.length > 0 && (
-            <div className="signals">
-              {signals.map((s, i) => (
-                <span key={i} className="signal">{s}</span>
-              ))}
-            </div>
-          )}
+          {text && <p className="reason"><CodeText text={text} /></p>}
         </div>
         <dl>
-          {fields.filter(([, value]) => value).map(([name, value]) => (
-            <Fragment key={name}>
-              <dt>{name}</dt>
+          {fields.filter(([, value]) => value).map(([label, value]) => (
+            <Fragment key={label}>
+              <dt><FieldLabel label={label} /></dt>
               <dd>{value}</dd>
             </Fragment>
           ))}

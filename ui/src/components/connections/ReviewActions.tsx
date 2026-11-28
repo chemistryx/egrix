@@ -1,21 +1,17 @@
 import { useState } from "react";
 import { Button } from "@/components/common/Button";
+import { useTranslation } from "@/i18n";
 import { ApiError, api } from "@/lib/client";
 import "./ReviewActions.scss";
 
 type Phase = "idle" | "confirm" | "busy";
 export type ReviewAction = "allow" | "block";
 
-// Block은 프로세스 종료와 목적지 차단이 따르므로 한 번 더 확인
-/**
- * compact면 안내 문구 없이 버튼만 표시
- * 확인 단계 진입, 종료는 onConfirm으로 전달 (토스트가 확인 문구 표시)
- */
 export function ReviewActions({ connId, compact, onDecided, onConfirm }: {
   connId: number;
-  compact?: boolean;
+  compact?: boolean; // 안내 문구 없이 버튼만 표시
   onDecided?: (action: ReviewAction) => void;
-  onConfirm?: (confirming: boolean) => void;
+  onConfirm?: (confirming: boolean) => void; // 차단 확인 단계 진입, 종료 알림
 }) {
   const [phase, setPhaseState] = useState<Phase>("idle");
   const setPhase = (next: Phase) => {
@@ -23,6 +19,7 @@ export function ReviewActions({ connId, compact, onDecided, onConfirm }: {
     onConfirm?.(next === "confirm");
   };
   const [error, setError] = useState("");
+  const t = useTranslation();
   const size = compact ? "sm" : undefined;
 
   const decide = async (action: ReviewAction) => {
@@ -32,7 +29,7 @@ export function ReviewActions({ connId, compact, onDecided, onConfirm }: {
       await api.post("/api/review", { id: String(connId), action });
       onDecided?.(action);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Request failed");
+      setError(e instanceof ApiError ? e.message : t("common.requestFailed"));
     }
     setPhase("idle");
   };
@@ -43,29 +40,29 @@ export function ReviewActions({ connId, compact, onDecided, onConfirm }: {
         <>
           {!compact && (
             <span className="prompt">
-              Kill the process and block this destination?
+              {t("review.confirm")}
             </span>
           )}
           <Button size={size} onClick={() => setPhase("idle")}>
-            Cancel
+            {t("review.cancel")}
           </Button>
           <Button variant="danger-solid" size={size}
                   onClick={() => decide("block")}>
-            Block
+            {t("review.block")}
           </Button>
         </>
       ) : (
         <>
           {!compact && (
-            <span className="prompt">Waiting for your decision</span>
+            <span className="prompt">{t("review.waiting")}</span>
           )}
           <Button size={size} disabled={phase === "busy"}
                   onClick={() => decide("allow")}>
-            Allow
+            {t("review.allow")}
           </Button>
           <Button variant="danger" size={size} disabled={phase === "busy"}
                   onClick={() => setPhase("confirm")}>
-            Block
+            {t("review.block")}
           </Button>
         </>
       )}

@@ -1,4 +1,5 @@
 import { useRef, useState, type MouseEvent } from "react";
+import { useTranslation } from "@/i18n";
 import { classes } from "@/lib/classes";
 import { clock } from "@/lib/format";
 import { COUNTED } from "@/lib/stats";
@@ -13,6 +14,7 @@ interface Tip {
 }
 
 export function ActivityChart({ minutes }: { minutes: Minute[] }) {
+  const t = useTranslation();
   const chartRef = useRef<HTMLDivElement>(null);
   const [tip, setTip] = useState<Tip | null>(null);
 
@@ -48,10 +50,10 @@ export function ActivityChart({ minutes }: { minutes: Minute[] }) {
               <span>{value}</span>
             </div>
           ))}
-          {idle && <p className="chart-empty">No events in the last 60m</p>}
+          {idle && <p className="chart-empty">{t("dashboard.noEvents60m")}</p>}
         </div>
         <div className={idle ? "bars idle" : "bars"} role="img"
-             aria-label="Events per minute over the last hour, by verdict"
+             aria-label={t("dashboard.activityLabel")}
              onMouseLeave={() => setTip(null)}>
           {minutes.map((m, i) => (
             <div key={m.t}
@@ -71,7 +73,7 @@ export function ActivityChart({ minutes }: { minutes: Minute[] }) {
             <strong>{clock(hovered.t)}</strong>
             {COUNTED.map((key) => (
               <div key={key}>
-                <i className={`bar-${key}`} />{key}<b>{hovered[key]}</b>
+                <i className={`bar-${key}`} />{t(`tag.${key}`)}<b>{hovered[key]}</b>
               </div>
             ))}
           </div>

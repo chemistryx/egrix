@@ -1,4 +1,5 @@
-$mono: ui-monospace, Menlo, Consolas, monospace;
+// 고정폭 글꼴에 없는 한글은 본문 글꼴로 표시
+$mono: ui-monospace, Menlo, Consolas, monospace, "Pretendard Variable";
 
 @mixin panel($radius: 6px) {
   background: var(--panel);

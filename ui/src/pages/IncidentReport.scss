@@ -54,14 +54,8 @@
   font-weight: 400;
 }
 
-.tag {
+.processes .pill {
   margin-left: 8px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: var(--subtle);
-  color: var(--text-soft);
-  font-size: 12px;
-  font-weight: 500;
 }
 
 .report {
@@ -86,10 +80,13 @@
       min-width: 0;
       margin: 0;
       color: var(--text-soft);
-      font-family: $mono;
-      font-size: 12.5px;
+      font-size: 13px;
       line-height: 20px;
       overflow-wrap: anywhere;
+
+      .mono {
+        font-size: 12.5px;
+      }
     }
 
     .chain .icon {
@@ -101,7 +98,7 @@
 
   .field {
     display: grid;
-    grid-template-columns: 84px minmax(0, 1fr);
+    grid-template-columns: 96px minmax(0, 1fr);
     gap: 12px;
   }
 }
@@ -128,20 +125,8 @@
   }
 }
 
-.chips-static {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+.report .pill-list {
   margin-top: 10px;
-
-  span {
-    padding: 1px 8px;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: var(--panel);
-    color: var(--text-soft);
-    font-size: 12px;
-  }
 }
 
 .report-grid {

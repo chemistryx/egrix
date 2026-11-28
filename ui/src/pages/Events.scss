@@ -8,11 +8,24 @@
   margin-left: auto;
 }
 
+// 필터 입력란 아래 문법 오류, 입력란에 포커스가 있을 때만 표시
 .filter-error {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 10;
+  max-width: 460px;
   margin: 0;
+  padding: 6px 10px;
+  @include panel;
+  box-shadow: var(--shadow);
   color: var(--invalid);
   font-family: $mono;
   font-size: 13px;
+
+  .filter-form:not(:focus-within) & {
+    display: none;
+  }
 }
 
 .popover {

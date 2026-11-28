@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Badge } from "@/components/common/Badge";
+import { Tooltip } from "@/components/common/Tooltip";
 import { DetailRow } from "@/components/table/DetailRow";
 import { ExpandableRow, toggleId } from "@/components/table/ExpandableRow";
+import { useTranslation } from "@/i18n";
 import { formatAge } from "@/lib/format";
 import type { Connection } from "@/types/api";
 import { ReviewActions } from "./ReviewActions";
@@ -13,28 +15,29 @@ export function ConnectionTable({
   connections: Connection[];
   withUser: boolean;
   fresh: Record<number, true>;
-  now: number; // Open for 기준 시각 (ms)
+  now: number; // 연결 시간 계산 기준 시각 (ms)
   empty: string;
   initialOpen?: number;
 }) {
   const [opened, setOpened] = useState<Set<number>>(
     () => new Set(initialOpen === undefined ? [] : [initialOpen]));
   const colSpan = withUser ? 9 : 8;
+  const t = useTranslation();
 
   return (
     <>
       <table>
         <thead>
           <tr>
-            <th>Verdict</th>
-            <th>Process</th>
-            <th>PID</th>
-            {withUser && <th>User</th>}
-            <th>Destination</th>
-            <th>Category</th>
-            <th>Judged by</th>
-            <th>Confidence</th>
-            <th className="right">Open for</th>
+            <th>{t("field.verdict")}</th>
+            <th>{t("field.process")}</th>
+            <th>{t("field.pid")}</th>
+            {withUser && <th>{t("field.user")}</th>}
+            <th>{t("field.destination")}</th>
+            <th>{t("field.category")}</th>
+            <th>{t("field.judgedBy")}</th>
+            <th>{t("field.confidence")}</th>
+            <th className="right">{t("field.openFor")}</th>
           </tr>
         </thead>
         <tbody>
@@ -68,19 +71,22 @@ function ConnCells({ conn, withUser, now }: {
   withUser: boolean;
   now: number;
 }) {
+  const t = useTranslation();
   const age = Math.max(0, Math.floor((now - Date.parse(conn.first_seen))
                                      / 1000));
   return (
     <>
       <td><Badge tag={conn.verdict} /></td>
-      <td className="proc" title={conn.exe}>{conn.process}</td>
+      <Tooltip text={conn.exe}>
+        <td className="proc">{conn.process}</td>
+      </Tooltip>
       <td className="mono muted">{conn.pid}</td>
       {withUser && <td>{conn.user}</td>}
       <td className="mono">{conn.remote}</td>
       <td>{conn.category || "-"}</td>
       <td>{conn.verdict === "PENDING" ? "-" : conn.source}</td>
       <Confidence conn={conn} />
-      <td className="muted right">{formatAge(age)}</td>
+      <td className="muted right">{formatAge(age, t)}</td>
     </>
   );
 }

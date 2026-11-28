@@ -28,10 +28,26 @@ html [data-sonner-toaster] {
   color: var(--block);
 }
 
-.toast-detail {
-  margin: 4px 0 0;
-  color: var(--muted);
+.toast-meta {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 10px;
+  margin: 6px 0 0;
   font-size: 13px;
+
+  dt {
+    color: var(--muted);
+  }
+
+  dd {
+    margin: 0;
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+
+  .mono {
+    font-size: 12.5px;
+  }
 }
 
 .toast-link {
@@ -44,19 +60,6 @@ html [data-sonner-toaster] {
 
   &:hover {
     text-decoration: underline;
-  }
-}
-
-.toast-target {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin-top: 4px;
-  font-weight: 600;
-
-  .mono {
-    font-size: 12px;
-    font-weight: 400;
   }
 }
 
@@ -73,7 +76,7 @@ html [data-sonner-toaster] {
 .toast-reason {
   display: -webkit-box;
   min-height: calc(13px * 1.5 * 2);
-  margin: 4px 0 0;
+  margin: 8px 0 0;
   overflow: hidden;
   color: var(--muted);
   font-size: 13px;
