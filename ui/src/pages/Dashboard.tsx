@@ -176,7 +176,11 @@ function AttentionItem({ ev, awaiting }: {
           <span className="time">{eventTime(ev.time, false)}</span>
         </div>
         <div className="reason" title={reason}>{reason}</div>
-        {awaiting && <div className="awaiting">Awaiting decision</div>}
+        {awaiting && (
+          <Link className="awaiting" to={`/connections?open=${ev.conn_id}`}>
+            Awaiting decision
+          </Link>
+        )}
       </div>
     </div>
   );

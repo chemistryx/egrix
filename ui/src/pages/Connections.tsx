@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router";
 import { Icon } from "@/components/common/Icon";
 import { ConnectionTable } from "@/components/connections/ConnectionTable";
 import { useNow } from "@/hooks/now";
@@ -27,6 +28,8 @@ export function Connections() {
   const now = useNow(AGE_REFRESH_MS);
   const [verdict, setVerdict] = useState<Verdict | "">("");
   const [search, setSearch] = useState("");
+  const [params] = useSearchParams();
+  const openParam = params.get("open");
 
   const list = Object.values(connections);
   const query = search.trim().toLowerCase();
@@ -68,7 +71,8 @@ export function Connections() {
 
       <section className="panel table-card">
         <ConnectionTable connections={shown} withUser fresh={fresh} now={now}
-                         empty={empty} />
+                         empty={empty}
+                         initialOpen={openParam ? Number(openParam) : undefined} />
       </section>
     </main>
   );

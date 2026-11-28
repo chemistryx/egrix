@@ -8,15 +8,17 @@ import { ReviewActions } from "./ReviewActions";
 import "./ConnectionTable.scss";
 
 export function ConnectionTable({
-  connections, withUser, fresh, now, empty,
+  connections, withUser, fresh, now, empty, initialOpen,
 }: {
   connections: Connection[];
   withUser: boolean;
   fresh: Record<number, true>;
   now: number; // Open for 기준 시각 (ms)
   empty: string;
+  initialOpen?: number;
 }) {
-  const [opened, setOpened] = useState<Set<number>>(() => new Set());
+  const [opened, setOpened] = useState<Set<number>>(
+    () => new Set(initialOpen === undefined ? [] : [initialOpen]));
   const colSpan = withUser ? 9 : 8;
 
   return (
