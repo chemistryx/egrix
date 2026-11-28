@@ -66,7 +66,7 @@ export function Connections() {
         </label>
       </div>
 
-      <section className="table-card">
+      <section className="panel table-card">
         <ConnectionTable connections={shown} withUser fresh={fresh} now={now}
                          empty={empty} />
       </section>

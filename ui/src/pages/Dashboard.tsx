@@ -98,7 +98,7 @@ export function Dashboard() {
       </div>
 
       <div className="row-split">
-        <section className="activity">
+        <section className="panel activity">
           <div className="section-head">
             <h2>Activity</h2>
             <span className="sub">per minute, last 60m</span>
@@ -111,7 +111,7 @@ export function Dashboard() {
           <ActivityChart minutes={minutes} />
         </section>
 
-        <section className="table-card attention">
+        <section className="panel table-card attention">
           <div className="card-title">
             <h2>Needs attention</h2>
             <Link className="more" to={ATTENTION_LINK}>Open in Events</Link>
@@ -130,7 +130,7 @@ export function Dashboard() {
         </section>
       </div>
 
-      <section className="table-card">
+      <section className="panel table-card">
         <div className="card-title">
           <h2>Open connections</h2>
           <span className="count">{list.length}</span>

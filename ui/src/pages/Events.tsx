@@ -250,7 +250,7 @@ export function Events() {
       </div>
       {filterError && <p className="filter-error">{filterError}</p>}
 
-      <section className="table-card">
+      <section className="panel table-card">
         <table>
           <thead>
             <tr>
