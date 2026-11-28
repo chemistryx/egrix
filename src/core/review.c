@@ -18,7 +18,7 @@ struct held_entry {
 };
 
 static const struct eg_config *g_cfg;
-static int g_dry_run;
+static int g_monitor;
 static int g_hold;
 
 // 워커, 스캔, 웹 스레드가 함께 사용 (g_lock)
@@ -39,10 +39,10 @@ static void resolve_key(const struct eg_cache_key *key,
 static void decide_by_timeout(const struct held_entry *h);
 
 
-void review_init(const struct eg_config *cfg, int dry_run)
+void review_init(const struct eg_config *cfg, int monitor)
 {
     g_cfg = cfg;
-    g_dry_run = dry_run;
+    g_monitor = monitor;
     g_hold = cfg->hold != EG_HOLD_NO;
 }
 
@@ -191,7 +191,7 @@ static int take_held(const struct eg_cache_key *key, time_t expired_before,
 
 /**
  * 보류한 프로세스에 결정 반영
- * BLOCK이면 차단 요청 후 멈춘 상태 그대로 대응기가 kill (dry-run은 재개)
+ * BLOCK이면 차단 요청 후 멈춘 상태 그대로 대응기가 kill (monitor 모드는 재개)
  * blocked_inode는 이미 차단 요청한 연결, 같은 연결이면 다시 요청하지 않음
  */
 static void release_held(const struct held_entry *h,
@@ -203,7 +203,7 @@ static void release_held(const struct held_entry *h,
         blocked = h->conn.inode == blocked_inode ||
                   engine_submit_block(&h->conn, &h->proc, j) == 0;
     }
-    engine_release(h->pid, !blocked || g_dry_run);
+    engine_release(h->pid, !blocked || g_monitor);
 }
 
 // 같은 키로 보류 중인 프로세스 모두에 결정 반영

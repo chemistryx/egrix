@@ -41,7 +41,7 @@ struct route {
 
 static time_t g_started;
 static char g_web_root[PATH_MAX]; // 대시보드 화면 파일 디렉터리
-static int g_dry_run;
+static int g_monitor;
 static struct eg_event_record g_page[EG_EVENT_PAGE_MAX]; // 웹 스레드 전용
 
 static const struct route *find_route(const char *path);
@@ -94,10 +94,10 @@ static const struct route ROUTES[] = {
 };
 
 
-void router_init(const char *web_root, int dry_run)
+void router_init(const char *web_root, int monitor)
 {
     g_started = time(NULL);
-    g_dry_run = dry_run;
+    g_monitor = monitor;
     snprintf(g_web_root, sizeof(g_web_root), "%s", web_root);
 }
 
@@ -147,7 +147,7 @@ json_object *router_status(void)
     json_object *data = json_object_new_object();
     json_object_object_add(data, "version", json_object_new_string(EG_VERSION));
     json_object_object_add(data, "mode", json_object_new_string(
-                               g_dry_run ? "dry-run" : "enforcing"));
+                               g_monitor ? "monitor" : "enforcing"));
     json_object_object_add(data, "uptime_sec",
                            json_object_new_int64(time(NULL) - g_started));
     json_object_object_add(data, "counts", counts);

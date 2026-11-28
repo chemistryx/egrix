@@ -26,7 +26,7 @@ enum eg_review_result {
 };
 
 // 설정 기록, 스레드 시작 전 1회 호출
-void review_init(const struct eg_config *cfg, int dry_run);
+void review_init(const struct eg_config *cfg, int monitor);
 
 /**
  * inode 연결의 REVIEW 판정을 allow(1)면 ALLOW, 0이면 BLOCK으로 결정

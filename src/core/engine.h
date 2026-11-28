@@ -33,9 +33,9 @@ struct eg_block_req {
 /**
  * 큐 생성, 대응기 스레드와 LLM 워커 스레드 시작
  * use_llm이 0이면 워커 미생성
- * dry_run이면 대응기가 kill, nft 생략
+ * monitor면 대응기가 kill, nft 생략
  */
-int engine_start(const struct eg_config *cfg, int dry_run, int use_llm);
+int engine_start(const struct eg_config *cfg, int monitor, int use_llm);
 
 /**
  * 큐 닫기, 진행 중인 LLM 요청 중단, 스레드 종료 대기, 보류 프로세스 재개

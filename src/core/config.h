@@ -33,14 +33,14 @@ enum eg_hold_mode {
 };
 
 struct eg_config {
-    int daemon; // 백그라운드 실행 여부 (dry-run 제외)
-    char pid_file[PATH_MAX]; // 중복 실행 방지 잠금 파일 (dry-run 제외)
+    int daemon; // 백그라운드 실행 여부 (monitor 모드 제외)
+    char pid_file[PATH_MAX]; // 중복 실행 방지 잠금 파일 (monitor 모드 제외)
     char policy_file[PATH_MAX];
     int block_timeout; // nft 차단 유지 시간 (초)
     enum eg_hold_mode hold;
     int review_timeout; // 사용자 결정을 기다리는 시간 (초)
     int review_block; // 시간 안에 결정이 없으면 1: 차단, 0: 허용
-    char incident_dir[PATH_MAX]; // 침해 분석 보고서 저장 디렉터리 (dry-run 제외)
+    char incident_dir[PATH_MAX]; // 침해 분석 보고서 저장 디렉터리 (monitor 모드 제외)
     char api_key_file[PATH_MAX]; // OpenAI API 키 파일, 비어 있으면 LLM 미사용
     double llm_threshold; // LLM block을 실제 차단으로 실행하는 최소 confidence
     char web_addr[EG_ADDR_LEN]; // 대시보드 수신 주소, 루프백 외에는 외부 노출

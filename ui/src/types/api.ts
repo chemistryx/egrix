@@ -49,7 +49,7 @@ export type ConnectionChange =
 
 export interface Status {
   version: string;
-  mode: "enforcing" | "dry-run"; // dry-run이면 kill, nft 생략
+  mode: "enforcing" | "monitor"; // monitor면 kill, nft 생략
   uptime_sec: number;
   counts: { block: number; review: number; action: number; error: number };
 }
@@ -84,7 +84,7 @@ export interface IncidentSummary {
   remote: string;
   source: string; // 차단 계기: "rule", "LLM", "user", "blocklist" 등
   category: string;
-  dry_run: boolean;
+  monitor: boolean;
   victims: number;
   killed: number;
   analysis_state: AnalysisState;
@@ -105,7 +105,7 @@ export interface IncidentProcess {
   cmdline?: string;
   cwd?: string;
   connections: string[];
-  killed: boolean | null; // dry-run이면 null
+  killed: boolean | null; // monitor 모드면 null
 }
 
 // LLM 분석 (문장은 영어 _en, 한국어 _ko)
@@ -130,7 +130,7 @@ export interface Incident extends Omit<ProcFields, "comm"> {
   judgement: JudgementFields;
   processes: IncidentProcess[];
   response: {
-    dry_run: boolean;
+    monitor: boolean;
     victims: number;
     killed: number;
     nft: { target: string; ok: boolean; expires: string } | null;

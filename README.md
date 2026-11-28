@@ -107,14 +107,14 @@ OpenAI API 키를 파일로 저장하고, 해당 경로를 `conf/egrixd.conf`의
 
 ```sh
 $ sudo ./egrixd
-$ ./egrixd -d
+$ ./egrixd -m
 $ sudo ./egrixd -v
 ```
 
 | 옵션 | 설명 |
 |---|---|
 | `-c <설정 파일>` | 설정 파일 경로 지정 (기본 `conf/egrixd.conf`) |
-| `-d` | dry-run, 판정 결과만 화면에 출력하고 차단하지 않음 (root 불필요) |
+| `-m` | monitor 모드, 판정 결과만 화면에 출력하고 차단하지 않음 (root 불필요) |
 | `-v` | verbose 모드 |
 | `--version` | 버전 출력 |
 | `-h` | 사용법 출력 |

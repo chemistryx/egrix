@@ -61,7 +61,7 @@ static uint64_t g_next_id = 1;
 static uint64_t g_seq; // 마지막 변경 번호
 
 static char g_dir[PATH_MAX];
-static int g_dry_run;
+static int g_monitor;
 
 // 분석 스레드 (LLM 사용 시)
 static struct eg_queue g_queue; // 분석할 보고서 id
@@ -101,11 +101,11 @@ static void copy_field(json_object *dst, const char *name, json_object *src,
                        const char *key);
 
 
-int incident_init(const char *dir, int dry_run)
+int incident_init(const char *dir, int monitor)
 {
-    g_dry_run = dry_run;
+    g_monitor = monitor;
     snprintf(g_dir, sizeof(g_dir), "%s", dir);
-    if (dry_run)
+    if (monitor)
         return 0;
 
     if (make_dirs(g_dir) < 0)
@@ -170,9 +170,9 @@ uint64_t incident_create(const struct eg_conn *c, const struct eg_proc_info *pi,
 
     json_object *obj = build_incident(id, c, pi, j, resp,
                                       g_analyzing ? "pending" : "none");
-    if (g_dry_run) {
+    if (g_monitor) {
         note(EG_LOG_INFO, obj, "report %" PRIu64 " recorded in memory "
-             "(dry-run), %d process(es)", id, resp->victims);
+             "(monitor mode), %d process(es)", id, resp->victims);
     } else if (save_file(id, obj) < 0) {
         note(EG_LOG_WARN, obj, "report %" PRIu64 " save failed: %s", id,
              strerror(errno));
@@ -312,7 +312,7 @@ static json_object *build_incident(uint64_t id, const struct eg_conn *c,
     return obj;
 }
 
-// 스냅샷의 대상 프로세스 (cmdline은 마스킹, killed는 dry-run이면 null)
+// 스냅샷의 대상 프로세스 (cmdline은 마스킹, killed는 monitor 모드면 null)
 static json_object *build_processes(const struct eg_incident_response *resp)
 {
     json_object *arr = json_object_new_array();
@@ -357,7 +357,7 @@ static json_object *build_processes(const struct eg_incident_response *resp)
 }
 
 /**
- * 대응 결과: dry_run, victims, killed(수), nft(대상, 성공 여부, 만료 시각),
+ * 대응 결과: monitor, victims, killed(수), nft(대상, 성공 여부, 만료 시각),
  * blocklisted (새 LLM BLOCK이면 같은 프로그램의 다른 목적지도 차단)
  */
 static json_object *build_response(const struct eg_conn *c,
@@ -365,8 +365,8 @@ static json_object *build_response(const struct eg_conn *c,
                                    const struct eg_incident_response *resp)
 {
     json_object *obj = json_object_new_object();
-    json_object_object_add(obj, "dry_run",
-                           json_object_new_boolean(resp->dry_run));
+    json_object_object_add(obj, "monitor",
+                           json_object_new_boolean(resp->monitor));
     json_object_object_add(obj, "victims", json_object_new_int(resp->victims));
 
     int killed = 0;
@@ -375,7 +375,7 @@ static json_object *build_response(const struct eg_conn *c,
     json_object_object_add(obj, "killed", json_object_new_int(killed));
 
     json_object *nft = NULL;
-    if (!resp->dry_run) {
+    if (!resp->monitor) {
         char remote[EG_ENDPOINT_LEN];
         eg_fmt_endpoint(c->family, &c->raddr, c->rport, remote,
                         sizeof(remote));
@@ -454,7 +454,7 @@ static void set_analysis(uint64_t id, json_object *analysis,
         json_object_object_add(g_items[i].obj, "analysis", analysis);
         analysis = NULL;
         g_items[i].seq = ++g_seq;
-        if (!g_dry_run)
+        if (!g_monitor)
             json_object_deep_copy(g_items[i].obj, &copy, NULL);
         break;
     }
@@ -494,7 +494,7 @@ static void store(json_object *obj)
         dropped_id = (uint64_t)json_object_get_int64(old_id);
     json_object_put(dropped);
 
-    if (!g_dry_run && dropped_id != 0) {
+    if (!g_monitor && dropped_id != 0) {
         char path[EG_INCIDENT_PATH_LEN];
         file_path(dropped_id, path, sizeof(path));
         unlink(path);
@@ -699,7 +699,7 @@ static json_object *summarize(json_object *obj)
         copy_field(out, "category", sub, "category");
     }
     if (json_object_object_get_ex(obj, "response", &sub)) {
-        copy_field(out, "dry_run", sub, "dry_run");
+        copy_field(out, "monitor", sub, "monitor");
         copy_field(out, "victims", sub, "victims");
         copy_field(out, "killed", sub, "killed");
     }

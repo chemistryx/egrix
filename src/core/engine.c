@@ -22,7 +22,7 @@ static int g_n_workers;
 static pthread_t g_responder;
 
 static const struct eg_config *g_cfg;
-static int g_dry_run;
+static int g_monitor;
 
 static struct eg_inode_map g_responder_map; // 대응기 스레드 전용
 
@@ -41,10 +41,10 @@ static int collect_victims(unsigned long inode, pid_t *victims);
 static int release_all(void);
 
 
-int engine_start(const struct eg_config *cfg, int dry_run, int use_llm)
+int engine_start(const struct eg_config *cfg, int monitor, int use_llm)
 {
     g_cfg = cfg;
-    g_dry_run = dry_run;
+    g_monitor = monitor;
 
     if (queue_init(&g_judge_queue, sizeof(struct eg_judge_req),
                    EG_JUDGE_QUEUE_SIZE) < 0)
@@ -192,8 +192,8 @@ static void *worker_main(void *arg)
             continue;
         }
 
-        // BLOCK이면 대응기가 멈춘 상태 그대로 kill, 그 외(dry-run 포함)는 재개
-        int will_kill = (j.verdict == EG_VERDICT_BLOCK && !g_dry_run);
+        // BLOCK이면 대응기가 멈춘 상태 그대로 kill, 그 외(monitor 모드 포함)는 재개
+        int will_kill = (j.verdict == EG_VERDICT_BLOCK && !g_monitor);
         engine_release(req.held_pid, !will_kill);
     }
     return NULL;
@@ -234,7 +234,7 @@ static void *responder_main(void *arg)
 
 /**
  * 소켓 보유 프로세스와 자손을 모아 kill 직전 상태를 기록한 뒤 종료, 목적지 차단
- * dry-run은 기록만 하고 kill, nft 생략 (프로세스를 멈추지도 않음)
+ * monitor 모드는 기록만 하고 kill, nft 생략 (프로세스를 멈추지도 않음)
  */
 static void execute_block(const struct eg_block_req *req)
 {
@@ -244,14 +244,14 @@ static void execute_block(const struct eg_block_req *req)
     incident_snapshot(&g_responder_map, victims, n);
 
     struct eg_incident_response resp = {
-        .dry_run = g_dry_run,
+        .monitor = g_monitor,
         .victims = n,
         .block_timeout = g_cfg->block_timeout,
     };
 
-    if (g_dry_run) {
+    if (g_monitor) {
         event_action(&req->conn, &req->proc,
-                     "dry-run, kill and nft skipped");
+                     "monitor mode, kill and nft skipped");
     } else {
         int count = responder_kill_pids(victims, n, killed);
         resp.killed = killed;
@@ -268,7 +268,7 @@ static void execute_block(const struct eg_block_req *req)
 /**
  * 실행 시점 기준으로 소켓 보유 프로세스와 그 자손 수집
  * 요청 이후 fork한 자식까지 포함하기 위해 inode 맵 재생성
- * dry-run이 아니면 수집하면서 SIGSTOP (추가 fork 방지)
+ * monitor 모드가 아니면 수집하면서 SIGSTOP (추가 fork 방지)
  * 반환값: victims에 저장한 수
  */
 static int collect_victims(unsigned long inode, pid_t *victims)
@@ -281,7 +281,7 @@ static int collect_victims(unsigned long inode, pid_t *victims)
                                        EG_MAX_HOLDERS);
     int n = 0;
     for (int i = 0; i < n_holders; i++)
-        n = responder_collect_tree(holders[i], !g_dry_run, victims, n,
+        n = responder_collect_tree(holders[i], !g_monitor, victims, n,
                                    EG_MAX_VICTIMS);
     return n;
 }

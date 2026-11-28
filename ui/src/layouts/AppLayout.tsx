@@ -42,7 +42,7 @@ export function AppLayout() {
             <NavLink key={to} to={to} end={to === "/"}>{label}</NavLink>
           ))}
         </nav>
-        <DryRunBadge />
+        <MonitorBadge />
         <Account />
       </header>
       {!connected && (
@@ -59,14 +59,14 @@ export function AppLayout() {
   );
 }
 
-// dry-run으로 실행 중일 때만 표시 (차단이 실제로 일어나지 않음)
-function DryRunBadge() {
-  const dryRun = useLive((s) => s.status?.mode === "dry-run");
-  if (!dryRun)
+// monitor 모드로 실행 중일 때만 표시 (차단이 실제로 일어나지 않음)
+function MonitorBadge() {
+  const monitor = useLive((s) => s.status?.mode === "monitor");
+  if (!monitor)
     return null;
   return (
     <span className="mode-badge" title="Kill and nft blocking are skipped.">
-      Dry run
+      Monitor only
     </span>
   );
 }

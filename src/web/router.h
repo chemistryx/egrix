@@ -39,11 +39,11 @@ struct eg_route_result {
  * 가동 시간 기준점, 화면 파일 디렉터리, 실행 모드 기록
  * 웹 스레드 시작 전 1회 호출
  */
-void router_init(const char *web_root, int dry_run);
+void router_init(const char *web_root, int monitor);
 
 /**
  * GET /api/status와 스트림 status 이벤트의 data
- * {"version": "1.0.0", "mode": "enforcing|dry-run", "uptime_sec": N,
+ * {"version": "1.0.0", "mode": "enforcing|monitor", "uptime_sec": N,
  *  "counts": {"block", "review", "action", "error"}}
  */
 json_object *router_status(void);

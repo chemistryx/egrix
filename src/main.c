@@ -2,7 +2,7 @@
  * egrixd entrypoint
  * 사용법: egrixd [-c 설정 파일] [-d] [-v] [--version]
  *   -c: 설정 파일 경로 (기본 conf/egrixd.conf)
- *   -d: dry-run, 판정 결과를 화면에만 출력하고 대응하지 않음 (root 불필요)
+ *   -m: monitor 모드, 판정 결과를 화면에만 출력하고 대응하지 않음 (root 불필요)
  *       kill, nft, PID 파일, 로그 파일, syslog, 백그라운드 실행 모두 미사용
  *   -v: DEBUG 레벨까지 출력 (설정 파일의 log_level 무시)
  *   --version: 버전 출력 후 종료
@@ -48,7 +48,7 @@ static struct eg_policy g_policy;
 static volatile sig_atomic_t g_stop;
 static volatile sig_atomic_t g_reload; // SIGHUP 수신, 다음 스캔 전에 재적재
 static volatile sig_atomic_t g_stop_signal; // 종료를 요청한 시그널 번호
-static int g_dry_run;
+static int g_monitor;
 static int g_use_llm;
 
 static int setup(const char *config_path, int verbose);
@@ -78,13 +78,13 @@ int main(int argc, char **argv)
         { "version", no_argument, NULL, 'V' },
         { NULL, 0, NULL, 0 },
     };
-    while ((opt = getopt_long(argc, argv, "c:dvh", long_opts, NULL)) != -1) {
+    while ((opt = getopt_long(argc, argv, "c:mvh", long_opts, NULL)) != -1) {
         if (opt == 'c') {
             config_path = optarg;
             continue;
         }
-        if (opt == 'd') {
-            g_dry_run = 1;
+        if (opt == 'm') {
+            g_monitor = 1;
             continue;
         }
         if (opt == 'v') {
@@ -95,7 +95,7 @@ int main(int argc, char **argv)
             printf("egrixd %s\n", EG_VERSION);
             return 0;
         }
-        fprintf(stderr, "usage: %s [-c config] [-d] [-v] [--version]\n",
+        fprintf(stderr, "usage: %s [-c config] [-m] [-v] [--version]\n",
                 argv[0]);
         return (opt == 'h') ? 0 : 2;
     }
@@ -109,11 +109,11 @@ int main(int argc, char **argv)
 
     static const char *const HOLD_NAMES[] = { "no", "review", "all" };
     log_info("egrixd %s started (%s, %d rule(s), block_timeout %ds, LLM %s, "
-             "hold %s)", EG_VERSION, g_dry_run ? "dry-run" : "enforcing",
+             "hold %s)", EG_VERSION, g_monitor ? "monitor" : "enforcing",
              g_policy.n_rules, g_config.block_timeout,
              g_use_llm ? EG_LLM_MODEL : "off", HOLD_NAMES[g_config.hold]);
     print_dashboard();
-    if (g_config.daemon && !g_dry_run) {
+    if (g_config.daemon && !g_monitor) {
         log_info("running in background (pid %d)", (int)getpid());
         daemon_ready();
     }
@@ -149,8 +149,8 @@ static int setup(const char *config_path, int verbose)
         return -1;
     log_set_level(verbose ? EG_LOG_DEBUG : g_config.log_level);
 
-    if (!g_dry_run && geteuid() != 0) {
-        log_error("root required (use -d for dry-run)");
+    if (!g_monitor && geteuid() != 0) {
+        log_error("root required (use -m for monitor mode)");
         return -1;
     }
     if (g_config.daemon && start_daemon() < 0)
@@ -165,12 +165,12 @@ static int setup(const char *config_path, int verbose)
         log_error("event notification pipe creation failed");
         return -1;
     }
-    if (incident_init(g_config.incident_dir, g_dry_run) < 0)
+    if (incident_init(g_config.incident_dir, g_monitor) < 0)
         return -1;
 
     g_use_llm = init_llm(g_config.api_key_file);
 
-    if (g_dry_run)
+    if (g_monitor)
         return 0;
     if (responder_init() < 0) {
         log_error("nft setup failed");
@@ -202,8 +202,8 @@ static int load_settings(const char *config_path)
 // 백그라운드 전환, 이후 시작 과정의 출력은 daemon_ready 전까지 터미널에 표시
 static int start_daemon(void)
 {
-    if (g_dry_run) {
-        log_warn("daemon ignored in dry-run");
+    if (g_monitor) {
+        log_warn("daemon ignored in monitor mode");
         return 0;
     }
     if (daemon_begin() < 0) {
@@ -227,10 +227,10 @@ static int init_llm(const char *key_file)
     return 1;
 }
 
-// 설정에 따라 로그 파일과 syslog 열기, dry-run은 화면에만 출력
+// 설정에 따라 로그 파일과 syslog 열기, monitor 모드는 화면에만 출력
 static int open_logs(void)
 {
-    if (g_dry_run)
+    if (g_monitor)
         return 0;
 
     const char *log_file = g_config.log_file;
@@ -249,7 +249,7 @@ static int open_logs(void)
  */
 static int claim_instance(void)
 {
-    if (!g_dry_run && lock_instance() < 0)
+    if (!g_monitor && lock_instance() < 0)
         return -1;
 
     const char *addr = g_config.web_addr;
@@ -295,15 +295,15 @@ static int start_threads(void)
     auth_init(g_config.web_user, g_config.web_password);
     explicit_bzero(g_config.web_password, sizeof(g_config.web_password));
 
-    review_init(&g_config, g_dry_run);
+    review_init(&g_config, g_monitor);
 
     int rc = incident_start(g_use_llm);
     if (rc < 0)
         log_error("incident analysis thread start failed");
     if (rc == 0)
-        rc = engine_start(&g_config, g_dry_run, g_use_llm);
+        rc = engine_start(&g_config, g_monitor, g_use_llm);
     if (rc == 0)
-        rc = web_start(g_config.web_root, g_dry_run);
+        rc = web_start(g_config.web_root, g_monitor);
 
     pthread_sigmask(SIG_SETMASK, &old, NULL);
     return rc;
@@ -320,7 +320,7 @@ static void shutdown_all(void)
         log_info("resumed %d held process(es)", resumed);
     incident_cleanup();
 
-    if (!g_dry_run) {
+    if (!g_monitor) {
         if (responder_cleanup() == 0)
             log_info("nft table inet egrix removed");
         else
