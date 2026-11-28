@@ -162,7 +162,7 @@ static int match_anywhere(const struct eg_event_record *r, const char *want)
     const char *values[] = {
         r->tag, r->comm, r->user, r->exe, r->proc.cmdline, r->proc.parent,
         local, remote, r->message, r->judgement.category,
-        signals, r->judgement.reason,
+        signals, r->judgement.reason, r->judgement.reason_ko,
     };
     for (size_t i = 0; i < sizeof(values) / sizeof(values[0]); i++) {
         if (strcasestr(values[i], want) != NULL)

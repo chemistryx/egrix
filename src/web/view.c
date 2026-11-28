@@ -69,6 +69,8 @@ void view_add_judgement(json_object *obj, const struct eg_judgement *j)
         json_object_array_add(signals, json_object_new_string(j->signals[i]));
     json_object_object_add(obj, "signals", signals);
     json_object_object_add(obj, "reason", json_object_new_string(j->reason));
+    json_object_object_add(obj, "reason_ko",
+                           json_object_new_string(j->reason_ko));
 }
 
 // ISO 8601 로컬 시각과 UTC 오프셋 "2026-11-24T21:30:00+09:00"

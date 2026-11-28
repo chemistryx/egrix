@@ -38,7 +38,8 @@ static const char *const SYSTEM_PROMPT =
     "category is the most likely activity type. "
     "indicators lists up to 5 short phrases naming the concrete evidence "
     "you used (e.g. \"deleted executable\", \"shell spawned by web "
-    "server\"). reason is one short English sentence.";
+    "server\"). reason is one short English sentence. reason_ko is the "
+    "same sentence in natural Korean.";
 
 // 출력 스키마의 category 값
 static const char *const CATEGORIES[] = {
@@ -262,7 +263,8 @@ static json_object *build_input(const struct eg_conn *c,
 /**
  * 출력 JSON 스키마
  * {"verdict": "block|allow|review", "confidence": 0~1,
- *  "category": "...", "indicators": ["..."], "reason": "..."}
+ *  "category": "...", "indicators": ["..."], "reason": "...",
+ *  "reason_ko": "..."}
  */
 static json_object *build_schema(void)
 {
@@ -283,10 +285,12 @@ static json_object *build_schema(void)
                                                    sizeof(CATEGORIES[0])));
     json_object_object_add(props, "indicators", indicators);
     json_object_object_add(props, "reason", llm_string_schema());
+    json_object_object_add(props, "reason_ko", llm_string_schema());
 
     // strict 모드는 모든 필드를 required로 요구
     static const char *const fields[] = {
         "verdict", "confidence", "category", "indicators", "reason",
+        "reason_ko",
     };
     json_object *required = json_object_new_array();
     for (size_t i = 0; i < sizeof(fields) / sizeof(fields[0]); i++)
@@ -451,11 +455,13 @@ static int parse_verdict(const char *text, struct eg_judgement *out)
         return -1; // 응답이 잘려 JSON이 불완전한 경우
 
     json_object *verdict, *confidence, *category, *indicators, *reason;
+    json_object *reason_ko;
     int ok = json_object_object_get_ex(obj, "verdict", &verdict) &&
              json_object_object_get_ex(obj, "confidence", &confidence) &&
              json_object_object_get_ex(obj, "category", &category) &&
              json_object_object_get_ex(obj, "indicators", &indicators) &&
-             json_object_object_get_ex(obj, "reason", &reason);
+             json_object_object_get_ex(obj, "reason", &reason) &&
+             json_object_object_get_ex(obj, "reason_ko", &reason_ko);
     if (!ok || verdict_from_word(json_object_get_string(verdict),
                                  &out->verdict) < 0) {
         json_object_put(obj);
@@ -473,8 +479,8 @@ static int parse_verdict(const char *text, struct eg_judgement *out)
     snprintf(out->category, sizeof(out->category), "%s",
              json_object_get_string(category));
     add_indicators(indicators, out);
-    snprintf(out->reason, sizeof(out->reason), "%s",
-             json_object_get_string(reason));
+    judgement_set_reason(out, json_object_get_string(reason),
+                         json_object_get_string(reason_ko));
 
     json_object_put(obj);
     return 0;

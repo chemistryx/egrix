@@ -69,8 +69,13 @@ enum eg_review_result review_decide(unsigned long inode, int allow,
     j.confidence = 1.0;
     j.downgraded = 0;
     snprintf(j.source, sizeof(j.source), "user");
-    snprintf(j.reason, sizeof(j.reason), "%s in review by %s.",
+    char en[EG_REASON_LEN];
+    char ko[EG_REASON_KO_LEN];
+    snprintf(en, sizeof(en), "%s in review by %s.",
              allow ? "Allowed" : "Blocked", who);
+    snprintf(ko, sizeof(ko), "검토 후 사용자가 %s (%s)",
+             allow ? "허용" : "차단", who);
+    judgement_set_reason(&j, en, ko);
 
     struct eg_proc_info pi;
     load_proc(&e, &pi);
@@ -237,9 +242,14 @@ static void decide_by_timeout(const struct held_entry *h)
     j.confidence = 1.0;
     j.downgraded = 0;
     snprintf(j.source, sizeof(j.source), "timeout");
-    snprintf(j.reason, sizeof(j.reason), "No decision within %ds, %s.",
+    char en[EG_REASON_LEN];
+    char ko[EG_REASON_KO_LEN];
+    snprintf(en, sizeof(en), "No decision within %ds, %s.",
              g_cfg->review_timeout,
              v == EG_VERDICT_BLOCK ? "blocked" : "allowed");
+    snprintf(ko, sizeof(ko), "%d초 안에 결정이 없어 %s", g_cfg->review_timeout,
+             v == EG_VERDICT_BLOCK ? "차단" : "허용");
+    judgement_set_reason(&j, en, ko);
 
     verdict_cache_store(&h->key, &j);
     event_judgement(&h->conn, &h->proc, &j);

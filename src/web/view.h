@@ -15,7 +15,7 @@
 /**
  * 연결 항목: id(소켓 inode), pid, process, user, exe, cmdline, parent, cwd,
  *   local, remote, 판정 필드, first_seen
- * 판정 필드: verdict, source, confidence, category, signals, reason
+ * 판정 필드: verdict, source, confidence, category, signals, reason, reason_ko
  */
 json_object *view_conn(const struct eg_conn_entry *e);
 
@@ -26,7 +26,10 @@ json_object *view_conn(const struct eg_conn_entry *e);
  */
 json_object *view_event(const struct eg_event_record *r);
 
-// 판정 필드 (verdict, source, confidence, category, signals, reason)를 obj에 추가
+/**
+ * 판정 필드 (verdict, source, confidence, category, signals, reason,
+ * reason_ko)를 obj에 추가
+ */
 void view_add_judgement(json_object *obj, const struct eg_judgement *j);
 
 // ISO 8601 시각 문자열 객체 ("2026-11-24T21:30:00+09:00")

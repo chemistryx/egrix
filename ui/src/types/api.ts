@@ -24,7 +24,8 @@ export interface JudgementFields {
   confidence: number;
   category: string;
   signals: string[];
-  reason: string;
+  reason: string; // 판정 이유 (영어)
+  reason_ko: string; // 판정 이유 (한국어)
 }
 
 // GET /api/connections, 스트림 connections 메시지의 연결 항목

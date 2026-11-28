@@ -1,7 +1,7 @@
 /**
  * OpenAI API 연결 판정 (libcurl + json-c)
  * 입력: 마스킹한 프로세스 정보 JSON
- * 출력: verdict, confidence, category, indicators, reason
+ * 출력: verdict, confidence, category, indicators, reason(영어), reason_ko
  * llm_judge는 블로킹 호출이므로 워커 스레드에서만 사용
  */
 #ifndef EGRIX_LLM_H

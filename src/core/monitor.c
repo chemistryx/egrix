@@ -44,7 +44,8 @@ static void apply_cached(const struct eg_conn *c,
                          const struct eg_cache_key *key,
                          struct eg_judgement *hit);
 static void set_judgement(struct eg_judgement *j, enum eg_verdict v,
-                          const char *source, const char *reason);
+                          const char *source, const char *reason,
+                          const char *reason_ko);
 static void record(const struct eg_conn *c, const struct eg_proc_info *pi,
                    const struct eg_judgement *j, time_t first_seen);
 static int block_requested(unsigned long inode);
@@ -153,7 +154,8 @@ static void block_reverse_shell(const struct eg_conn *c, pid_t shell_pid)
 
     struct eg_judgement j;
     set_judgement(&j, EG_VERDICT_BLOCK, "rule",
-                  "Interactive shell I/O is redirected to a remote host.");
+                  "Interactive shell I/O is redirected to a remote host.",
+                  "대화형 셸의 입출력이 원격 호스트로 연결되어 있습니다.");
     j.confidence = 1.0;
     snprintf(j.category, sizeof(j.category), "reverse_shell");
     judgement_add_signal(&j, "shell process");
@@ -177,13 +179,14 @@ static void judge_new(const struct eg_conn *c, const struct eg_proc_info *pi,
                       struct eg_judgement *j)
 {
     const char *reason;
-    enum eg_verdict v = detect_policy(g_policy, c, pi, &reason);
+    const char *reason_ko;
+    enum eg_verdict v = detect_policy(g_policy, c, pi, &reason, &reason_ko);
     if (v == EG_VERDICT_PENDING) {
         judge_with_llm(c, pi, j);
         return;
     }
 
-    set_judgement(j, v, "rule", reason);
+    set_judgement(j, v, "rule", reason, reason_ko);
     event_brief(EG_LOG_DEBUG, eg_verdict_str(v), c, pi, reason);
 }
 
@@ -212,10 +215,11 @@ static void judge_with_llm(const struct eg_conn *c,
         return;
     }
 
-    set_judgement(j, EG_VERDICT_PENDING, "LLM", "awaiting LLM verdict");
+    set_judgement(j, EG_VERDICT_PENDING, "LLM", "awaiting LLM verdict",
+                  "LLM 판정 대기");
 
     if (!g_use_llm) {
-        snprintf(j->reason, sizeof(j->reason), "LLM disabled");
+        judgement_set_reason(j, "LLM disabled", "LLM 사용 안 함");
         event_brief(EG_LOG_INFO, "PENDING", c, pi,
                     "no matching rule, LLM disabled");
         return;
@@ -225,7 +229,7 @@ static void judge_with_llm(const struct eg_conn *c,
 
     if (engine_submit_judge(c, pi, &key) < 0) {
         verdict_cache_remove(&key);
-        snprintf(j->reason, sizeof(j->reason), "judge queue full");
+        judgement_set_reason(j, "judge queue full", "판정 대기열이 가득 참");
         event_brief(EG_LOG_WARN, "PENDING", c, pi, "judge queue full, skipped");
         return;
     }
@@ -261,12 +265,13 @@ static void apply_cached(const struct eg_conn *c,
 }
 
 static void set_judgement(struct eg_judgement *j, enum eg_verdict v,
-                          const char *source, const char *reason)
+                          const char *source, const char *reason,
+                          const char *reason_ko)
 {
     memset(j, 0, sizeof(*j));
     j->verdict = v;
     snprintf(j->source, sizeof(j->source), "%s", source);
-    snprintf(j->reason, sizeof(j->reason), "%s", reason);
+    judgement_set_reason(j, reason, reason_ko);
 }
 
 // 이번 스캔 목록에 연결과 판정 기록

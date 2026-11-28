@@ -13,6 +13,7 @@
 
 #define EG_MAX_HOLDERS 64 // 소켓 하나를 공유하는 최대 pid 수
 #define EG_REASON_LEN 256
+#define EG_REASON_KO_LEN 512 // 한국어 판정 이유 (UTF-8, 글자당 최대 3바이트)
 #define EG_SOURCE_LEN 16
 #define EG_CATEGORY_LEN 32
 #define EG_MAX_SIGNALS 5 // 판단 근거 최대 개수
@@ -37,7 +38,8 @@ struct eg_judgement {
     char category[EG_CATEGORY_LEN]; // reverse_shell, c2, dropper 등
     char signals[EG_MAX_SIGNALS][EG_SIGNAL_LEN]; // 판단 근거 (짧은 구절)
     int signal_count;
-    char reason[EG_REASON_LEN];
+    char reason[EG_REASON_LEN]; // 판정 이유 (영어)
+    char reason_ko[EG_REASON_KO_LEN]; // 판정 이유 (한국어)
 };
 
 /**
@@ -50,17 +52,24 @@ pid_t detect_reverse_shell(const struct eg_inode_map *map,
 /**
  * 강한 신호 검사 다음 순서의 판정 (허용 목록)
  * 루프백 연결은 호출 전에 제외 (core/monitor)
- * reason에 판정 이유 저장 (정적 문자열)
+ * reason, reason_ko에 영어, 한국어 판정 이유 저장 (정적 문자열)
  */
 enum eg_verdict detect_policy(const struct eg_policy *p,
                               const struct eg_conn *c,
                               const struct eg_proc_info *pi,
-                              const char **reason);
+                              const char **reason, const char **reason_ko);
 
 // 목적지가 127.0.0.0/8, ::1, ::ffff:127.x 이면 1
 int is_loopback_dst(const struct eg_conn *c);
 
 const char *eg_verdict_str(enum eg_verdict v);
+
+/**
+ * 영어, 한국어 판정 이유 저장
+ * 버퍼보다 길면 잘림, 잘린 자리의 불완전한 UTF-8 글자는 제거
+ */
+void judgement_set_reason(struct eg_judgement *j, const char *en,
+                          const char *ko);
 
 /**
  * 판단 근거 하나 추가
