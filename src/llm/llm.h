@@ -7,6 +7,9 @@
 #ifndef EGRIX_LLM_H
 #define EGRIX_LLM_H
 
+#include <json-c/json.h>
+#include <stddef.h>
+
 #include "detect/detector.h"
 #include "scan/proc_info.h"
 #include "scan/tcp_table.h"
@@ -37,6 +40,19 @@ void llm_abort(void);
  */
 int llm_judge(const struct eg_conn *c, const struct eg_proc_info *pi,
               struct eg_judgement *out);
+
+/**
+ * 지침과 입력 JSON으로 요청, 모델 출력(schema 형식 JSON 문자열)을 text에 저장
+ * schema는 이 함수가 소유 (호출 후 해제됨), text는 호출자가 free
+ * 반환값: 성공 0, 실패 -1 (error에 요약), 종료 중 중단 EG_LLM_ABORTED
+ */
+int llm_request(const char *instructions, json_object *input,
+                const char *schema_name, json_object *schema, char **text,
+                char *error, size_t error_size);
+
+// 출력 스키마 조각: {"type": "string"}, {"type": "string", "enum": [...]}
+json_object *llm_string_schema(void);
+json_object *llm_enum_schema(const char *const *values, size_t n);
 
 
 #endif // EGRIX_LLM_H

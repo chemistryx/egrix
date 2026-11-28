@@ -56,20 +56,19 @@ static char g_api_key[EG_API_KEY_LEN];
 static volatile int g_abort;
 
 static int load_key(const char *path);
-static char *build_body(const struct eg_conn *c,
-                        const struct eg_proc_info *pi);
+static char *build_body(const char *instructions, json_object *input,
+                        const char *schema_name, json_object *schema);
 static json_object *build_input(const struct eg_conn *c,
                                 const struct eg_proc_info *pi);
 static json_object *build_schema(void);
-static json_object *string_schema(void);
-static json_object *enum_schema(const char *const *values, size_t n);
-static void add_format_responses(json_object *req);
+static void add_format_responses(json_object *req, const char *name,
+                                 json_object *schema);
 static CURLcode http_post(const char *body, struct http_buf *resp,
                           long *status);
 static size_t on_write(char *ptr, size_t size, size_t nmemb, void *userdata);
 static int on_progress(void *p, curl_off_t dlt, curl_off_t dln,
                        curl_off_t ult, curl_off_t uln);
-static int parse_response(const char *resp, struct eg_judgement *out);
+static char *output_text(const char *resp);
 static const char *extract_text_responses(json_object *root);
 static const char *find_output_text(json_object *content);
 static int parse_verdict(const char *text, struct eg_judgement *out);
@@ -106,9 +105,29 @@ int llm_judge(const struct eg_conn *c, const struct eg_proc_info *pi,
     memset(out, 0, sizeof(*out));
     snprintf(out->source, sizeof(out->source), "LLM");
 
-    char *body = build_body(c, pi);
+    json_object *input = build_input(c, pi);
+    char *text = NULL;
+    int rc = llm_request(SYSTEM_PROMPT, input, "verdict", build_schema(),
+                         &text, out->reason, sizeof(out->reason));
+    json_object_put(input);
+
+    if (rc == 0 && parse_verdict(text, out) < 0) {
+        snprintf(out->reason, sizeof(out->reason),
+                 "unexpected response (refusal or incomplete)");
+        rc = -1;
+    }
+    free(text);
+    return rc;
+}
+
+int llm_request(const char *instructions, json_object *input,
+                const char *schema_name, json_object *schema, char **text,
+                char *error, size_t error_size)
+{
+    *text = NULL;
+    char *body = build_body(instructions, input, schema_name, schema);
     if (body == NULL) {
-        snprintf(out->reason, sizeof(out->reason), "request build failed");
+        snprintf(error, error_size, "request build failed");
         return -1;
     }
 
@@ -121,20 +140,40 @@ int llm_judge(const struct eg_conn *c, const struct eg_proc_info *pi,
     if (crc == CURLE_ABORTED_BY_CALLBACK) {
         rc = EG_LLM_ABORTED;
     } else if (crc != CURLE_OK) {
-        snprintf(out->reason, sizeof(out->reason), "request failed: %s",
+        snprintf(error, error_size, "request failed: %s",
                  curl_easy_strerror(crc));
     } else if (status != 200) {
-        snprintf(out->reason, sizeof(out->reason), "HTTP %ld: %.200s",
-                 status, resp.data ? resp.data : "");
+        snprintf(error, error_size, "HTTP %ld: %.200s", status,
+                 resp.data ? resp.data : "");
     } else {
-        rc = parse_response(resp.data, out);
-        if (rc < 0)
-            snprintf(out->reason, sizeof(out->reason),
+        *text = output_text(resp.data);
+        if (*text != NULL)
+            rc = 0;
+        else
+            snprintf(error, error_size,
                      "unexpected response (refusal or incomplete)");
     }
 
     free(resp.data);
     return rc;
+}
+
+json_object *llm_string_schema(void)
+{
+    json_object *obj = json_object_new_object();
+    json_object_object_add(obj, "type", json_object_new_string("string"));
+    return obj;
+}
+
+json_object *llm_enum_schema(const char *const *values, size_t n)
+{
+    json_object *list = json_object_new_array();
+    for (size_t i = 0; i < n; i++)
+        json_object_array_add(list, json_object_new_string(values[i]));
+
+    json_object *obj = llm_string_schema();
+    json_object_object_add(obj, "enum", list);
+    return obj;
 }
 
 
@@ -162,11 +201,10 @@ static int load_key(const char *path)
     return (n > 0) ? 0 : -1;
 }
 
-// 판정 요청 본문 JSON 문자열 생성, 호출자가 free
-static char *build_body(const struct eg_conn *c,
-                        const struct eg_proc_info *pi)
+// 요청 본문 JSON 문자열 생성 (schema 소유권은 본문으로 이동), 호출자가 free
+static char *build_body(const char *instructions, json_object *input,
+                        const char *schema_name, json_object *schema)
 {
-    json_object *input = build_input(c, pi);
     const char *input_str =
         json_object_to_json_string_ext(input, JSON_C_TO_STRING_PLAIN);
 
@@ -174,14 +212,13 @@ static char *build_body(const struct eg_conn *c,
     json_object_object_add(req, "model", json_object_new_string(EG_LLM_MODEL));
 
     json_object_object_add(req, "instructions",
-                           json_object_new_string(SYSTEM_PROMPT));
+                           json_object_new_string(instructions));
     json_object_object_add(req, "input", json_object_new_string(input_str));
-    add_format_responses(req);
+    add_format_responses(req, schema_name, schema);
 
     char *body = strdup(
         json_object_to_json_string_ext(req, JSON_C_TO_STRING_PLAIN));
     json_object_put(req);
-    json_object_put(input);
     return body;
 }
 
@@ -236,16 +273,16 @@ static json_object *build_schema(void)
     json_object *indicators = json_object_new_object();
     json_object_object_add(indicators, "type",
                            json_object_new_string("array"));
-    json_object_object_add(indicators, "items", string_schema());
+    json_object_object_add(indicators, "items", llm_string_schema());
 
     json_object *props = json_object_new_object();
-    json_object_object_add(props, "verdict", enum_schema(VERDICTS, 3));
+    json_object_object_add(props, "verdict", llm_enum_schema(VERDICTS, 3));
     json_object_object_add(props, "confidence", confidence);
     json_object_object_add(props, "category",
-                           enum_schema(CATEGORIES, sizeof(CATEGORIES) /
+                           llm_enum_schema(CATEGORIES, sizeof(CATEGORIES) /
                                                    sizeof(CATEGORIES[0])));
     json_object_object_add(props, "indicators", indicators);
-    json_object_object_add(props, "reason", string_schema());
+    json_object_object_add(props, "reason", llm_string_schema());
 
     // strict 모드는 모든 필드를 required로 요구
     static const char *const fields[] = {
@@ -264,35 +301,16 @@ static json_object *build_schema(void)
     return schema;
 }
 
-// {"type": "string"}
-static json_object *string_schema(void)
-{
-    json_object *obj = json_object_new_object();
-    json_object_object_add(obj, "type", json_object_new_string("string"));
-    return obj;
-}
-
-// {"type": "string", "enum": [values...]}
-static json_object *enum_schema(const char *const *values, size_t n)
-{
-    json_object *list = json_object_new_array();
-    for (size_t i = 0; i < n; i++)
-        json_object_array_add(list, json_object_new_string(values[i]));
-
-    json_object *obj = string_schema();
-    json_object_object_add(obj, "enum", list);
-    return obj;
-}
-
 // Responses API: text.format에 json_schema 지정
-static void add_format_responses(json_object *req)
+static void add_format_responses(json_object *req, const char *name,
+                                 json_object *schema)
 {
     json_object *format = json_object_new_object();
     json_object_object_add(format, "type",
                            json_object_new_string("json_schema"));
-    json_object_object_add(format, "name", json_object_new_string("verdict"));
+    json_object_object_add(format, "name", json_object_new_string(name));
     json_object_object_add(format, "strict", json_object_new_boolean(1));
-    json_object_object_add(format, "schema", build_schema());
+    json_object_object_add(format, "schema", schema);
 
     json_object *text = json_object_new_object();
     json_object_object_add(text, "format", format);
@@ -369,20 +387,17 @@ static int on_progress(void *p, curl_off_t dlt, curl_off_t dln,
 }
 
 // 응답 JSON에서 모델 출력 텍스트를 꺼내 판정으로 해석
-static int parse_response(const char *resp, struct eg_judgement *out)
+// 응답 JSON에서 모델 출력 문자열 복사, 없으면 NULL (호출자가 free)
+static char *output_text(const char *resp)
 {
     json_object *root = json_tokener_parse(resp);
     if (root == NULL)
-        return -1;
+        return NULL;
 
     const char *text = extract_text_responses(root);
-
-    int rc = -1;
-    if (text != NULL)
-        rc = parse_verdict(text, out); // text는 root 해제 전까지 유효
-
+    char *copy = text != NULL ? strdup(text) : NULL;
     json_object_put(root);
-    return rc;
+    return copy;
 }
 
 // output[] 중 type "message"의 content[] 중 type "output_text"의 text
