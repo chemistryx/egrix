@@ -24,14 +24,16 @@ static const char *const ANALYZE_PROMPT =
     "severity: how serious the incident is.\n"
     "mitre: MITRE ATT&CK technique IDs (e.g. T1059.004) only when the data "
     "clearly supports them, otherwise an empty array.\n"
-    "attack_type: a short label for the activity.\n"
+    "attack_type: a short title for the activity, 2 to 5 words.\n"
     "summary: two or three sentences describing what happened.\n"
     "impact: one or two sentences on what the attacker could have done or "
     "obtained.\n"
     "actions: three to five concrete follow-up checks for the operator "
     "(e.g. persistence locations, credentials to rotate, files to inspect).\n"
-    "Write every *_en field in English and the matching *_ko field in "
-    "natural Korean with the same meaning.";
+    "Write every *_en field in English. Write each matching *_ko field as "
+    "a Korean security analyst would, not as a word-for-word translation "
+    "of the English. attack_type_ko is a short Korean noun phrase "
+    "(e.g. \"리버스 셸 연결\", \"C2 서버 통신 의심\").";
 
 static const char *const SEVERITIES[] = { "low", "medium", "high", "critical" };
 
