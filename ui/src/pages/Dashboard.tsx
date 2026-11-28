@@ -82,7 +82,7 @@ export function Dashboard() {
 
   return (
     <main>
-      <title>egrix</title>
+      <title>Dashboard | egrix</title>
       <div className="cards">
         <Card title="Connections" period="now"
               value={synced ? list.length : "-"}

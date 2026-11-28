@@ -213,7 +213,7 @@ export function Events() {
 
   return (
     <main>
-      <title>egrix - Events</title>
+      <title>Events | egrix</title>
       <div className="toolbar">
         <div className="chips" role="group" aria-label="Preset filters">
           {PRESETS.map(([label, preset]) => (

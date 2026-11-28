@@ -43,7 +43,7 @@ export function Connections() {
 
   return (
     <main>
-      <title>egrix - Connections</title>
+      <title>Connections | egrix</title>
       <div className="toolbar">
         <div className="chips" role="group" aria-label="Filter by verdict">
           {CHIPS.map(([v, label]) => (

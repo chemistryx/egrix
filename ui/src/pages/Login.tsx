@@ -15,7 +15,7 @@ export function Login() {
 
   return (
     <form className="login" method="post" action="/api/login">
-      <title>egrix - Sign in</title>
+      <title>Sign in | egrix</title>
       <h1><Logo height={32} /></h1>
       {error && <p className="error">{error}</p>}
 
