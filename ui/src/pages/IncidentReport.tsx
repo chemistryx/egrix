@@ -170,8 +170,8 @@ function Overview({ incident }: { incident: Incident }) {
         ["exe", incident.exe],
         ["parent", incident.parent && <Chain parent={incident.parent} />],
         ["cwd", incident.cwd],
-        ["local", incident.local],
-        ["remote", incident.remote],
+        ["source", incident.local],
+        ["destination", incident.remote],
       ]} />
     </section>
   );

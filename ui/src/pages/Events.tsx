@@ -16,12 +16,12 @@ const VALIDATE_DELAY_MS = 300;
 
 const PRESETS: [string, string][] = [
   ["All", ""],
-  ["Block", "tag == BLOCK"],
-  ["Review", "tag == REVIEW"],
-  ["Allow", "tag == ALLOW"],
-  ["Pending", "tag == PENDING"],
-  ["Action", "tag == ACTION"],
-  ["Error", "tag == ERROR"],
+  ["Block", "event == BLOCK"],
+  ["Review", "event == REVIEW"],
+  ["Allow", "event == ALLOW"],
+  ["Pending", "event == PENDING"],
+  ["Action", "event == ACTION"],
+  ["Error", "event == ERROR"],
 ];
 
 interface Row {
@@ -237,7 +237,7 @@ export function Events() {
             <Icon name="filter" />
             <input id="filter" className="mono" autoComplete="off"
                    spellCheck={false} aria-label="Filter expression"
-                   placeholder="Filter, e.g. tag == BLOCK && dport == 4444"
+                   placeholder="Filter, e.g. event == BLOCK && dport == 4444"
                    value={input} onChange={(e) => setInput(e.target.value)} />
           </label>
           <Button type="submit" variant="primary">Apply</Button>
@@ -268,14 +268,15 @@ export function Events() {
 }
 
 function SyntaxHelp() {
-  const fields = ["tag", "proc", "pid", "user", "exe", "cmd", "src", "dst",
-                  "sport", "dport", "category", "source", "conf", "msg"];
+  const fields = ["event", "process", "pid", "user", "exe", "cmdline",
+                  "source", "destination", "sport", "dport", "category",
+                  "judge", "confidence", "message"];
   const operators = ["==", "!=", "contains", "<", "<=", ">", ">=", "&&",
                      "||", "!", "and", "or", "not", "( )"];
   const examples = [
-    "dst == 10.0.0.0/8 && dport == 4444",
-    "proc contains curl and not user == root",
-    "conf < 0.7 && source == llm",
+    "destination == 10.0.0.0/8 && dport == 4444",
+    "process contains curl and not user == root",
+    "confidence < 0.7 && judge contains llm",
   ];
   return (
     <div className="popover syntax">

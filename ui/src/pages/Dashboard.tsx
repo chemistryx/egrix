@@ -18,7 +18,7 @@ import "./Dashboard.scss";
 
 const MAX_CONNECTIONS = 8;
 const MAX_ATTENTION = 20;
-const ATTENTION_FILTER = "tag == BLOCK || tag == REVIEW";
+const ATTENTION_FILTER = "event == BLOCK || event == REVIEW";
 const AGE_REFRESH_MS = 30000; // Open for, 분 경계 다시 그리는 간격
 
 const ATTENTION_LINK = withQuery("/events", { filter: ATTENTION_FILTER });

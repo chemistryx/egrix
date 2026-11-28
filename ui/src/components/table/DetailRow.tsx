@@ -11,13 +11,19 @@ export function DetailRow({ item, colSpan, actions }: {
   const text = item.reason || ("message" in item ? item.message : "");
   const signals = item.signals ?? [];
 
+  // 연결 표에 칸이 있는 user, judge, confidence는 이벤트에서만 표시
+  const isEvent = "tag" in item;
+  const llm = item.source?.startsWith("LLM") ?? false;
   const fields: [string, ReactNode][] = [
+    ["user", isEvent && item.user],
     ["exe", item.exe],
     ["comm", item.comm !== item.process && item.comm],
     ["cmdline", item.cmdline],
     ["parent", item.parent && <Chain parent={item.parent} />],
     ["cwd", item.cwd],
-    ["local", item.local],
+    ["source", item.local],
+    ["judge", isEvent && item.source],
+    ["confidence", isEvent && llm && item.confidence?.toFixed(2)],
   ];
 
   return (

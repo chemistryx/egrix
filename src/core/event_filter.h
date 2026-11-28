@@ -1,8 +1,8 @@
 /**
  * 이벤트 기록을 거르는 필터 식 파싱
- *   tag == BLOCK || tag == REVIEW
- *   dst == 10.0.0.0/8 && dport == 4444
- *   proc contains curl && !(user == root)
+ *   event == BLOCK || event == REVIEW
+ *   destination == 10.0.0.0/8 && dport == 4444
+ *   process contains curl && !(user == root)
  *   curl  (필드 없는 단어는 주요 문자열 전체에서 검색)
  * 문자열 비교는 대소문자 구분 없음
  * 파싱 결과는 고정 크기 노드 배열에 저장 (동적 할당 없음)
@@ -22,20 +22,20 @@
 #define EG_FILTER_ERR_LEN 96
 
 enum eg_filter_field {
-    EG_FIELD_TAG,
-    EG_FIELD_PROC,
+    EG_FIELD_EVENT,
+    EG_FIELD_PROCESS,
     EG_FIELD_PID,
     EG_FIELD_USER,
     EG_FIELD_EXE,
-    EG_FIELD_CMD,
-    EG_FIELD_SRC,
-    EG_FIELD_DST,
+    EG_FIELD_CMDLINE,
+    EG_FIELD_SOURCE,
+    EG_FIELD_DESTINATION,
     EG_FIELD_SPORT,
     EG_FIELD_DPORT,
     EG_FIELD_CATEGORY,
-    EG_FIELD_SOURCE,
-    EG_FIELD_CONF,
-    EG_FIELD_MSG,
+    EG_FIELD_JUDGE,
+    EG_FIELD_CONFIDENCE,
+    EG_FIELD_MESSAGE,
 };
 
 enum eg_filter_op {

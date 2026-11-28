@@ -20,20 +20,20 @@ struct field_def {
 };
 
 static const struct field_def FIELDS[] = {
-    { "tag", EG_FIELD_TAG, KIND_TEXT },
-    { "proc", EG_FIELD_PROC, KIND_TEXT },
+    { "event", EG_FIELD_EVENT, KIND_TEXT },
+    { "process", EG_FIELD_PROCESS, KIND_TEXT },
     { "pid", EG_FIELD_PID, KIND_NUMBER },
     { "user", EG_FIELD_USER, KIND_TEXT },
     { "exe", EG_FIELD_EXE, KIND_TEXT },
-    { "cmd", EG_FIELD_CMD, KIND_TEXT },
-    { "src", EG_FIELD_SRC, KIND_ADDR },
-    { "dst", EG_FIELD_DST, KIND_ADDR },
+    { "cmdline", EG_FIELD_CMDLINE, KIND_TEXT },
+    { "source", EG_FIELD_SOURCE, KIND_ADDR },
+    { "destination", EG_FIELD_DESTINATION, KIND_ADDR },
     { "sport", EG_FIELD_SPORT, KIND_NUMBER },
     { "dport", EG_FIELD_DPORT, KIND_NUMBER },
     { "category", EG_FIELD_CATEGORY, KIND_TEXT },
-    { "source", EG_FIELD_SOURCE, KIND_TEXT },
-    { "conf", EG_FIELD_CONF, KIND_NUMBER },
-    { "msg", EG_FIELD_MSG, KIND_TEXT },
+    { "judge", EG_FIELD_JUDGE, KIND_TEXT },
+    { "confidence", EG_FIELD_CONFIDENCE, KIND_NUMBER },
+    { "message", EG_FIELD_MESSAGE, KIND_TEXT },
 };
 
 #define FIELD_COUNT (int)(sizeof(FIELDS) / sizeof(FIELDS[0]))

@@ -22,7 +22,7 @@ static const char *text_field(const struct eg_event_record *r,
                               enum eg_filter_field id);
 static int number_field(const struct eg_event_record *r,
                         enum eg_filter_field id, double *out);
-static const char *source_name(const struct eg_event_record *r);
+static const char *judge_name(const struct eg_event_record *r);
 static const char *message_of(const struct eg_event_record *r);
 
 
@@ -58,15 +58,15 @@ static int match_compare(const struct eg_filter_node *n,
                          const struct eg_event_record *r)
 {
     const struct eg_conn *c = &r->conn;
-    if (n->field == EG_FIELD_SRC)
+    if (n->field == EG_FIELD_SOURCE)
         return match_addr(n, c->family, &c->laddr);
-    if (n->field == EG_FIELD_DST)
+    if (n->field == EG_FIELD_DESTINATION)
         return match_addr(n, c->family, &c->raddr);
 
     double value;
     if (number_field(r, n->field, &value) == 0)
         return match_number(value, n->op, n->number);
-    if (n->field == EG_FIELD_CONF)
+    if (n->field == EG_FIELD_CONFIDENCE)
         return 0;
 
     return match_text(text_field(r, n->field), n->op, n->text);
@@ -175,21 +175,21 @@ static const char *text_field(const struct eg_event_record *r,
                               enum eg_filter_field id)
 {
     switch (id) {
-    case EG_FIELD_TAG:
+    case EG_FIELD_EVENT:
         return r->tag;
-    case EG_FIELD_PROC:
+    case EG_FIELD_PROCESS:
         return proc_name(r->exe, r->comm);
     case EG_FIELD_USER:
         return r->user;
     case EG_FIELD_EXE:
         return r->exe;
-    case EG_FIELD_CMD:
+    case EG_FIELD_CMDLINE:
         return r->proc.cmdline;
     case EG_FIELD_CATEGORY:
         return r->judgement.category;
-    case EG_FIELD_SOURCE:
-        return source_name(r);
-    case EG_FIELD_MSG:
+    case EG_FIELD_JUDGE:
+        return judge_name(r);
+    case EG_FIELD_MESSAGE:
         return message_of(r);
     default:
         return "";
@@ -210,7 +210,7 @@ static int number_field(const struct eg_event_record *r,
     case EG_FIELD_DPORT:
         *out = r->conn.rport;
         return 0;
-    case EG_FIELD_CONF:
+    case EG_FIELD_CONFIDENCE:
         if (!r->has_judgement)
             return -1;
         *out = r->judgement.confidence;
@@ -220,17 +220,13 @@ static int number_field(const struct eg_event_record *r,
     }
 }
 
-// 판정 출처를 필터 값 이름으로 변환 ("LLM(cached)" -> "cache"), 판정 없으면 ""
-static const char *source_name(const struct eg_event_record *r)
+// judge 필드 값: UI의 Judged by와 같은 판정 출처, 판정 이벤트가 아니면 ""
+static const char *judge_name(const struct eg_event_record *r)
 {
-    if (!r->has_judgement)
-        return "";
-    if (strcmp(r->judgement.source, "LLM(cached)") == 0)
-        return "cache";
-    return r->judgement.source;
+    return r->has_judgement ? r->judgement.source : "";
 }
 
-// msg 필드 값, 메시지가 없으면 판정 이유로 대체
+// message 필드 값, 메시지가 없으면 판정 이유로 대체
 static const char *message_of(const struct eg_event_record *r)
 {
     if (r->message[0] != '\0')
