@@ -9,11 +9,12 @@ ui/
 ├── index.html
 ├── vite.config.ts
 └── src/
-    ├── pages/           페이지 (Dashboard, Connections, Events, Login)
+    ├── pages/           페이지 (Dashboard, Connections, Events, Incidents, Login)
     ├── layouts/         공통 레이아웃
     ├── components/      컴포넌트
     ├── stores/          실시간 스트림, 연결 목록, 알림 상태
     ├── hooks/           공통 훅
+    ├── i18n/            영어, 한국어 문구
     ├── lib/             API 요청, 포맷 변환, 통계
     ├── types/           API 응답 타입
     └── styles/          스타일
