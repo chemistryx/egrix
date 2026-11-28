@@ -1,5 +1,6 @@
 import { useSearchParams } from "react-router";
 import { Button } from "@/components/common/Button";
+import { Logo } from "@/components/common/Logo";
 import "./Login.scss";
 
 const ERRORS: Record<string, string> = {
@@ -15,7 +16,7 @@ export function Login() {
   return (
     <form className="login" method="post" action="/api/login">
       <title>egrix - Sign in</title>
-      <h1>egrix</h1>
+      <h1><Logo height={32} /></h1>
       {error && <p className="error">{error}</p>}
 
       <label htmlFor="user">Username</label>

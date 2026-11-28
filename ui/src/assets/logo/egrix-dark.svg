@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 84" role="img" aria-label="egrix">
+<path transform="translate(3 0)" d="M39.34 44 A19.75 19.75 0 1 0 35.13 52.7 L28.62 47.23 A11.25 11.25 0 1 1 30.51 44 Z" fill="#ffffff"/>
+<rect x="8" y="36" width="29" height="8" fill="#ffffff"/>
+<g fill="none" stroke="#ffffff" stroke-width="9">
+<circle cx="66" cy="40" r="14.5"/>
+<path d="M80.5 21 V62 A11 11 0 0 1 69.5 73 H55"/>
+<path d="M97.5 60 V21"/>
+<path d="M128.5 21 V60"/>
+</g>
+<path d="M97.5 24.84 H102 A21.15 21.15 0 0 1 114.15 21 H118 V30 H113 C107.3 30 102.3 33.7 102 40 H97.5 Z" fill="#ffffff"/>
+<circle cx="128.5" cy="11" r="5" fill="#ffffff"/>
+<polygon points="139,21 150,21 175,60 164,60" fill="#ffffff"/>
+<polygon points="139,60 150,60 175,21 164,21" fill="#1c7ed6"/>
+</svg>

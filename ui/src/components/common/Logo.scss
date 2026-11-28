@@ -1,0 +1,21 @@
+.logo {
+  --logo-ink: var(--text);
+  --logo-accent: var(--accent);
+  display: block;
+  fill: var(--logo-ink);
+}
+
+.logo-muted {
+  --logo-ink: var(--faint);
+  --logo-accent: var(--faint);
+}
+
+.logo-stroke {
+  fill: none;
+  stroke: var(--logo-ink);
+  stroke-width: 9;
+}
+
+.logo-accent {
+  fill: var(--logo-accent);
+}

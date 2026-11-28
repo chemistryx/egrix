@@ -20,6 +20,7 @@
 #define EG_SESSION_COOKIE "egrix_session"
 #define EG_LOGIN_PAGE "/login"
 #define EG_ASSETS_DIR "/assets/"
+#define EG_FAVICON "/favicon.svg"
 #define EG_EVENT_PAGE_DEFAULT 50
 #define EG_EVENT_PAGE_MAX 200
 
@@ -169,6 +170,7 @@ static int is_public_path(const char *path)
     return strcmp(path, EG_LOGIN_PAGE) == 0 ||
            strcmp(path, "/api/login") == 0 ||
            strcmp(path, "/api/session") == 0 ||
+           strcmp(path, EG_FAVICON) == 0 ||
            strncmp(path, EG_ASSETS_DIR, strlen(EG_ASSETS_DIR)) == 0;
 }
 

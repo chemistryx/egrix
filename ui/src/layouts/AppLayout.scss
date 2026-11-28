@@ -12,8 +12,7 @@
 }
 
 .brand {
-  font-size: 17px;
-  font-weight: 600;
+  display: flex;
 }
 
 nav {
@@ -112,8 +111,15 @@ $banner-text: #7a4d06;
 
 .pagefoot {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   padding: 0 24px 24px;
   color: var(--faint);
   font-size: 12px;
+}
+
+.pagefoot-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }

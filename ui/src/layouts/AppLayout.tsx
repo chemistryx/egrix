@@ -1,7 +1,8 @@
 import { useEffect } from "react";
-import { NavLink, Outlet } from "react-router";
+import { Link, NavLink, Outlet } from "react-router";
 import { Button } from "@/components/common/Button";
 import { Icon } from "@/components/common/Icon";
+import { Logo } from "@/components/common/Logo";
 import { Toast, notifyReview } from "@/components/notifications/Toast";
 import { usePopover } from "@/hooks/popover";
 import { formatUptime } from "@/lib/format";
@@ -27,7 +28,7 @@ export function AppLayout() {
   return (
     <div className={connected ? undefined : "disconnected"}>
       <header className="topbar">
-        <span className="brand">egrix</span>
+        <Link to="/" className="brand"><Logo height={24} /></Link>
         <nav>
           {TABS.map(([to, label]) => (
             <NavLink key={to} to={to} end>{label}</NavLink>
@@ -81,7 +82,10 @@ function Footer() {
   const status = useLive((s) => s.status);
   return (
     <footer className="pagefoot">
-      <span>© 2026 egrix{status && ` v${status.version}`}</span>
+      <span className="pagefoot-brand">
+        <Logo height={18} muted />
+        {status && `v${status.version}`}
+      </span>
       <span>{status && `Uptime ${formatUptime(status.uptime_sec)}`}</span>
     </footer>
   );

@@ -1,4 +1,7 @@
-# egrix
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="ui/src/assets/logo/egrix-dark.svg">
+<img src="ui/src/assets/logo/egrix.svg" alt="egrix" height="80">
+</picture>
 
 > Egress Guard with Reasoning Intelligence against eXfiltration
 
