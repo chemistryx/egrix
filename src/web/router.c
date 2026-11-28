@@ -6,6 +6,7 @@
 #include "core/review.h"
 #include "core/stats.h"
 #include "core/version.h"
+#include "respond/incident.h"
 #include "web/auth.h"
 #include "web/sse.h"
 #include "web/static.h"
@@ -40,6 +41,7 @@ struct route {
 
 static time_t g_started;
 static char g_web_root[PATH_MAX]; // 대시보드 화면 파일 디렉터리
+static int g_dry_run;
 static struct eg_event_record g_page[EG_EVENT_PAGE_MAX]; // 웹 스레드 전용
 
 static const struct route *find_route(const char *path);
@@ -75,12 +77,15 @@ static int handle_stream(int fd, const struct eg_http_request *req,
                          struct eg_route_result *res);
 static int handle_review(int fd, const struct eg_http_request *req,
                          struct eg_route_result *res);
+static int handle_incidents(int fd, const struct eg_http_request *req,
+                            struct eg_route_result *res);
 
 static const struct route ROUTES[] = {
     { "GET", "/api/status", handle_status }, // 데몬 상태
     { "GET", "/api/connections", handle_connections }, // 현재 연결 표
     { "GET", "/api/stats", handle_stats }, // 최근 60분 분 단위 통계
     { "GET", "/api/events", handle_events }, // 지나간 이벤트 기록
+    { "GET", "/api/incidents", handle_incidents }, // 침해 분석 보고서
     { "GET", "/api/stream", handle_stream }, // 실시간 변경 수신 (SSE)
     { "GET", "/api/session", handle_session }, // 현재 로그인 상태
     { "POST", "/api/review", handle_review }, // REVIEW 연결 허용, 차단 결정
@@ -89,9 +94,10 @@ static const struct route ROUTES[] = {
 };
 
 
-void router_init(const char *web_root)
+void router_init(const char *web_root, int dry_run)
 {
     g_started = time(NULL);
+    g_dry_run = dry_run;
     snprintf(g_web_root, sizeof(g_web_root), "%s", web_root);
 }
 
@@ -140,6 +146,8 @@ json_object *router_status(void)
 
     json_object *data = json_object_new_object();
     json_object_object_add(data, "version", json_object_new_string(EG_VERSION));
+    json_object_object_add(data, "mode", json_object_new_string(
+                               g_dry_run ? "dry-run" : "enforcing"));
     json_object_object_add(data, "uptime_sec",
                            json_object_new_int64(time(NULL) - g_started));
     json_object_object_add(data, "counts", counts);
@@ -388,6 +396,27 @@ static int handle_events(int fd, const struct eg_http_request *req,
  * filter는 events에만 적용, 문법 오류는 400
  * 헤더 전송 실패 시 stream을 0으로 두어 호출자가 연결 종료
  */
+/**
+ * GET /api/incidents, 최근 침해 분석 보고서 요약 목록 (최신 순)
+ * GET /api/incidents?id=N, 보고서 하나 전체 (없으면 404)
+ * 이후 생성, 분석 완료는 /api/stream의 incidents 이벤트로 수신
+ */
+static int handle_incidents(int fd, const struct eg_http_request *req,
+                            struct eg_route_result *res)
+{
+    (void)res;
+    uint64_t id = 0;
+    if (http_query_u64(req->query, "id", &id) < 0)
+        return send_api_error(fd, 400, NULL);
+    if (id == 0)
+        return send_api_ok(fd, incident_list());
+
+    json_object *obj = incident_get(id);
+    if (obj == NULL)
+        return send_api_error(fd, 404, NULL);
+    return send_api_ok(fd, obj);
+}
+
 static int handle_stream(int fd, const struct eg_http_request *req,
                          struct eg_route_result *res)
 {

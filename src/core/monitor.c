@@ -167,7 +167,7 @@ static void block_reverse_shell(const struct eg_conn *c, pid_t shell_pid)
         return;
 
     event_judgement(c, &pi, &j);
-    if (engine_submit_block(c, &pi, j.reason) < 0)
+    if (engine_submit_block(c, &pi, &j) < 0)
         event_brief(EG_LOG_ERROR, "ERROR", c, &pi,
                     "block queue full, request dropped");
 }
@@ -200,7 +200,7 @@ static void judge_with_llm(const struct eg_conn *c,
         // 이전에 차단한 프로그램의 다른 목적지 접속
         snprintf(j->source, sizeof(j->source), "blocklist");
         event_judgement(c, pi, j);
-        engine_submit_block(c, pi, j->reason);
+        engine_submit_block(c, pi, j);
         return;
     }
 
@@ -255,7 +255,7 @@ static void apply_cached(const struct eg_conn *c,
     event_judgement(c, pi, hit);
 
     if (hit->verdict == EG_VERDICT_BLOCK)
-        engine_submit_block(c, pi, hit->reason);
+        engine_submit_block(c, pi, hit);
     else if (hit->verdict == EG_VERDICT_REVIEW)
         review_hold(c, pi, key, 0);
 }

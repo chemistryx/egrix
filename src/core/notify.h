@@ -7,6 +7,7 @@
 
 #define EG_NOTIFY_EVENTS 0x1 // 새 이벤트 기록
 #define EG_NOTIFY_CONNS 0x2 // 연결 목록 갱신
+#define EG_NOTIFY_INCIDENTS 0x4 // 침해 분석 보고서 생성, 갱신
 
 /**
  * pipe 생성 (양쪽 논블로킹), 다른 스레드 시작 전 1회 호출

@@ -56,7 +56,9 @@ static int make_pipe(int fds[2]);
 static int write_all(int fd, const char *buf, size_t len);
 static const char *dst_to_nft(const struct eg_conn *c, char *ip, size_t len);
 static void snapshot_procs(void);
-static int add_children(pid_t parent, pid_t *victims, int n);
+static int add_children(pid_t parent, int freeze, pid_t *victims, int n,
+                        int max);
+static int contains(const pid_t *pids, int n, pid_t pid);
 
 
 int responder_init(void)
@@ -69,30 +71,32 @@ int responder_cleanup(void)
     return run_nft(NFT_CLEANUP_SCRIPT);
 }
 
-int responder_kill_tree(pid_t pid)
+int responder_collect_tree(pid_t pid, int freeze, pid_t *victims, int n,
+                           int max)
 {
-    if (pid <= 1 || pid == getpid())
-        return -1;
-
-    // 자손 수집 중 추가 fork 방지
-    if (kill(pid, SIGSTOP) < 0)
-        return -1;
+    if (pid <= 1 || pid == getpid() || n >= max || contains(victims, n, pid))
+        return n;
+    if (freeze && kill(pid, SIGSTOP) < 0)
+        return n;
 
     snapshot_procs();
 
     // victims 배열 자체를 BFS 큐로 사용
-    pid_t victims[EG_MAX_VICTIMS];
-    int n = 0;
+    int start = n;
     victims[n++] = pid;
-    for (int i = 0; i < n; i++)
-        n = add_children(victims[i], victims, n);
+    for (int i = start; i < n; i++)
+        n = add_children(victims[i], freeze, victims, n, max);
+    return n;
+}
 
-    int killed = 0;
+int responder_kill_pids(const pid_t *victims, int n, int *killed)
+{
+    int count = 0;
     for (int i = n - 1; i >= 0; i--) {
-        if (kill(victims[i], SIGKILL) == 0)
-            killed++;
+        killed[i] = kill(victims[i], SIGKILL) == 0;
+        count += killed[i];
     }
-    return killed;
+    return count;
 }
 
 int responder_block_dst(const struct eg_conn *c, int timeout)
@@ -284,15 +288,26 @@ static void snapshot_procs(void)
     closedir(proc);
 }
 
-// parent의 자식을 SIGSTOP 후 victims에 추가, 새 개수 반환
-static int add_children(pid_t parent, pid_t *victims, int n)
+// parent의 자식을 victims에 추가 (freeze면 SIGSTOP), 새 개수 반환
+static int add_children(pid_t parent, int freeze, pid_t *victims, int n,
+                        int max)
 {
-    for (int i = 0; i < g_n_procs && n < EG_MAX_VICTIMS; i++) {
-        if (g_procs[i].ppid != parent)
+    for (int i = 0; i < g_n_procs && n < max; i++) {
+        if (g_procs[i].ppid != parent || contains(victims, n, g_procs[i].pid))
             continue;
 
-        kill(g_procs[i].pid, SIGSTOP);
+        if (freeze)
+            kill(g_procs[i].pid, SIGSTOP);
         victims[n++] = g_procs[i].pid;
     }
     return n;
+}
+
+static int contains(const pid_t *pids, int n, pid_t pid)
+{
+    for (int i = 0; i < n; i++) {
+        if (pids[i] == pid)
+            return 1;
+    }
+    return 0;
 }

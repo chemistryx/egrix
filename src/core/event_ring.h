@@ -23,6 +23,7 @@
 struct eg_event_record {
     uint64_t id;
     time_t time;
+    int time_ms; // time의 밀리초 (0~999)
     enum eg_log_level level;
     char tag[EG_EVENT_TAG_LEN]; // PENDING, ALLOW, BLOCK, REVIEW, ACTION, ERROR
     pid_t pid;
@@ -63,6 +64,13 @@ struct eg_event_filter;
 int event_ring_read_before(const struct eg_event_filter *f, uint64_t before,
                            struct eg_event_record *out, int max,
                            uint64_t *last_id, int *has_more);
+
+/**
+ * 소켓 inode가 같은 연결의 이벤트 중 최근 max개를 오래된 순으로 out에 복사
+ * 반환값: 복사한 개수
+ */
+int event_ring_find_conn(unsigned long inode, struct eg_event_record *out,
+                         int max);
 
 // 마지막으로 기록한 이벤트 id, 기록이 없으면 0
 uint64_t event_ring_last_id(void);

@@ -73,6 +73,25 @@ void event_action(const struct eg_conn *c, const struct eg_proc_info *pi,
     event_brief(EG_LOG_WARN, "ACTION", c, pi, msg);
 }
 
+void event_note(enum eg_log_level level, const char *tag, const char *process,
+                int pid, const char *remote, const char *fmt, ...)
+{
+    if (!log_enabled(level))
+        return;
+
+    char msg[512];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(msg, sizeof(msg), fmt, ap);
+    va_end(ap);
+
+    log_lock();
+    log_head(level);
+    log_tag(tag);
+    log_printf(" %s(%d) -> %s | %s\n", process, pid, remote, msg);
+    log_unlock();
+}
+
 
 /**
  * BLOCK, REVIEW는 사람이 확인할 알림 (WARN)

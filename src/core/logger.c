@@ -23,6 +23,7 @@
 #define EG_TAG_ACTION "\033[38;5;141m"
 #define EG_TAG_ALLOW "\033[38;5;114m"
 #define EG_TAG_PENDING "\033[38;5;74m"
+#define EG_TAG_INCIDENT "\033[38;5;117m"
 #define EG_COLOR_RESET "\033[0m"
 
 #define EG_SYSLOG_IDENT "egrixd"
@@ -351,6 +352,8 @@ static const char *tag_color(const char *tag)
         return EG_TAG_REVIEW;
     if (strcmp(tag, "ACTION") == 0)
         return EG_TAG_ACTION;
+    if (strcmp(tag, "INCIDENT") == 0)
+        return EG_TAG_INCIDENT;
     if (strcmp(tag, "ALLOW") == 0)
         return EG_TAG_ALLOW;
     if (strcmp(tag, "PENDING") == 0)

@@ -37,4 +37,12 @@ void event_judgement(const struct eg_conn *c, const struct eg_proc_info *pi,
 void event_action(const struct eg_conn *c, const struct eg_proc_info *pi,
                   const char *fmt, ...) __attribute__((format(printf, 3, 4)));
 
+/**
+ * 이벤트 기록 없이 화면, 로그에만 출력 (침해 분석 보고서 등 보조 줄)
+ * "[일시][레벨][TAG] 이름(pid) -> 원격 | 메시지" 형식은 다른 이벤트와 같음
+ */
+void event_note(enum eg_log_level level, const char *tag, const char *process,
+                int pid, const char *remote, const char *fmt, ...)
+    __attribute__((format(printf, 6, 7)));
+
 #endif // EGRIX_EVENT_H

@@ -30,10 +30,12 @@ static int find_entry(unsigned long inode, struct eg_conn_entry *out);
 static void load_proc(const struct eg_conn_entry *e, struct eg_proc_info *pi);
 static int take_held(const struct eg_cache_key *key, time_t expired_before,
                      struct held_entry *out);
-static void release_held(const struct held_entry *h, enum eg_verdict v,
-                         const char *reason, unsigned long blocked_inode);
-static void resolve_key(const struct eg_cache_key *key, enum eg_verdict v,
-                        const char *reason, unsigned long blocked_inode);
+static void release_held(const struct held_entry *h,
+                         const struct eg_judgement *j,
+                         unsigned long blocked_inode);
+static void resolve_key(const struct eg_cache_key *key,
+                        const struct eg_judgement *j,
+                        unsigned long blocked_inode);
 static void decide_by_timeout(const struct held_entry *h);
 
 
@@ -73,12 +75,12 @@ enum eg_review_result review_decide(unsigned long inode, int allow,
     struct eg_proc_info pi;
     load_proc(&e, &pi);
 
-    if (!allow && engine_submit_block(&e.conn, &pi, j.reason) < 0)
+    if (!allow && engine_submit_block(&e.conn, &pi, &j) < 0)
         return EG_REVIEW_QUEUE_FULL;
 
     verdict_cache_store(&key, &j);
     event_judgement(&e.conn, &pi, &j);
-    resolve_key(&key, j.verdict, j.reason, allow ? 0 : e.conn.inode);
+    resolve_key(&key, &j, allow ? 0 : e.conn.inode);
     return EG_REVIEW_OK;
 }
 
@@ -192,24 +194,26 @@ static int take_held(const struct eg_cache_key *key, time_t expired_before,
  * BLOCK이면 차단 요청 후 멈춘 상태 그대로 대응기가 kill (dry-run은 재개)
  * blocked_inode는 이미 차단 요청한 연결, 같은 연결이면 다시 요청하지 않음
  */
-static void release_held(const struct held_entry *h, enum eg_verdict v,
-                         const char *reason, unsigned long blocked_inode)
+static void release_held(const struct held_entry *h,
+                         const struct eg_judgement *j,
+                         unsigned long blocked_inode)
 {
     int blocked = 0;
-    if (v == EG_VERDICT_BLOCK) {
+    if (j->verdict == EG_VERDICT_BLOCK) {
         blocked = h->conn.inode == blocked_inode ||
-                  engine_submit_block(&h->conn, &h->proc, reason) == 0;
+                  engine_submit_block(&h->conn, &h->proc, j) == 0;
     }
     engine_release(h->pid, !blocked || g_dry_run);
 }
 
 // 같은 키로 보류 중인 프로세스 모두에 결정 반영
-static void resolve_key(const struct eg_cache_key *key, enum eg_verdict v,
-                        const char *reason, unsigned long blocked_inode)
+static void resolve_key(const struct eg_cache_key *key,
+                        const struct eg_judgement *j,
+                        unsigned long blocked_inode)
 {
     struct held_entry h;
     while (take_held(key, 0, &h) == 0)
-        release_held(&h, v, reason, blocked_inode);
+        release_held(&h, j, blocked_inode);
 }
 
 /**
@@ -221,7 +225,7 @@ static void decide_by_timeout(const struct held_entry *h)
     struct eg_judgement j;
     int cached = verdict_cache_lookup(&h->key, &j) == 0;
     if (cached && j.verdict != EG_VERDICT_REVIEW) {
-        release_held(h, j.verdict, j.reason, 0);
+        release_held(h, &j, 0);
         return;
     }
     if (!cached)
@@ -239,6 +243,6 @@ static void decide_by_timeout(const struct held_entry *h)
 
     verdict_cache_store(&h->key, &j);
     event_judgement(&h->conn, &h->proc, &j);
-    release_held(h, v, j.reason, 0);
-    resolve_key(&h->key, v, j.reason, 0);
+    release_held(h, &j, 0);
+    resolve_key(&h->key, &j, 0);
 }

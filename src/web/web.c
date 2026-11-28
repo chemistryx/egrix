@@ -2,6 +2,7 @@
 #include "core/event_ring.h"
 #include "core/logger.h"
 #include "core/notify.h"
+#include "respond/incident.h"
 #include "web/conn_watch.h"
 #include "web/http.h"
 #include "web/router.h"
@@ -41,6 +42,7 @@ static volatile int g_stop;
 static int g_running; // 웹 스레드 실행 중 여부
 static struct client g_clients[EG_WEB_MAX_CLIENTS]; // 웹 스레드 전용
 static struct eg_event_counts g_sent_counts; // 스트림에 마지막으로 알린 누적 수
+static uint64_t g_sent_incident_seq; // 스트림에 마지막으로 알린 보고서 변경 번호
 
 static void *web_main(void *arg);
 static int build_pollfds(struct pollfd *pfds, int *slots);
@@ -53,6 +55,7 @@ static void start_stream(struct client *c, const struct eg_route_result *res);
 static void handle_notify(int kinds);
 static void broadcast_events(void);
 static void broadcast_status(void);
+static void broadcast_incidents(void);
 static void broadcast_conn(enum eg_conn_change change, unsigned long id,
                            const struct eg_conn_entry *e, void *ctx);
 static int send_status(struct client *c);
@@ -75,12 +78,12 @@ int web_listen(const char *addr, uint16_t port)
     return 0;
 }
 
-int web_start(const char *web_root)
+int web_start(const char *web_root, int dry_run)
 {
     for (int i = 0; i < EG_WEB_MAX_CLIENTS; i++)
         g_clients[i].fd = -1;
 
-    router_init(web_root);
+    router_init(web_root, dry_run);
     g_stop = 0;
     if (pthread_create(&g_thread, NULL, web_main, NULL) != 0)
         return -1;
@@ -278,6 +281,8 @@ static void handle_notify(int kinds)
     }
     if (kinds & EG_NOTIFY_CONNS)
         conn_watch_update(broadcast_conn, NULL);
+    if (kinds & EG_NOTIFY_INCIDENTS)
+        broadcast_incidents();
 }
 
 static void broadcast_events(void)
@@ -303,6 +308,28 @@ static void broadcast_status(void)
         if (c->fd >= 0 && c->streaming && send_status(c) < 0)
             drop_stream(c);
     }
+}
+
+// 마지막으로 알린 뒤 생성, 갱신된 보고서 요약을 모든 스트림에 전송
+static void broadcast_incidents(void)
+{
+    json_object *changes = incident_changes(g_sent_incident_seq,
+                                            &g_sent_incident_seq);
+    size_t n = json_object_array_length(changes);
+    for (size_t k = 0; k < n; k++) {
+        char buf[EG_SSE_MESSAGE_MAX];
+        int len = sse_format_incident(buf, sizeof(buf),
+                                      json_object_array_get_idx(changes, k));
+        if (len < 0)
+            continue;
+
+        for (int i = 0; i < EG_WEB_MAX_CLIENTS; i++) {
+            struct client *c = &g_clients[i];
+            if (c->fd >= 0 && c->streaming && sse_send(&c->sse, buf, len) < 0)
+                drop_stream(c);
+        }
+    }
+    json_object_put(changes);
 }
 
 // 연결 변경 하나를 모든 스트림에 전송 (conn_watch_update 콜백)

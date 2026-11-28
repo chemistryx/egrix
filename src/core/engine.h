@@ -27,7 +27,7 @@ struct eg_judge_req {
 struct eg_block_req {
     struct eg_conn conn;
     struct eg_proc_info proc;
-    char reason[EG_REASON_LEN];
+    struct eg_judgement judgement; // 차단 판정 (침해 분석 보고서용)
 };
 
 /**
@@ -52,7 +52,7 @@ int engine_submit_judge(const struct eg_conn *c, const struct eg_proc_info *pi,
 
 // 차단 큐에 추가, 가득 찼으면 -1
 int engine_submit_block(const struct eg_conn *c, const struct eg_proc_info *pi,
-                        const char *reason);
+                        const struct eg_judgement *j);
 
 /**
  * pid를 SIGSTOP 후 보류 목록에 기록 (종료 시 engine_stop이 일괄 재개)

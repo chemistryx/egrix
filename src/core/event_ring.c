@@ -6,6 +6,7 @@
 #include <pthread.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 static struct eg_event_record g_ring[EG_EVENT_RING_SIZE];
 static uint64_t g_last_id; // 마지막으로 기록한 id, 0이면 기록 없음
@@ -87,6 +88,30 @@ int event_ring_read_before(const struct eg_event_filter *f, uint64_t before,
     return count;
 }
 
+int event_ring_find_conn(unsigned long inode, struct eg_event_record *out,
+                         int max)
+{
+    pthread_mutex_lock(&g_lock);
+
+    // 최신부터 모은 뒤 뒤집어 오래된 순으로
+    int count = 0;
+    uint64_t oldest = oldest_id();
+    for (uint64_t id = g_last_id; id >= oldest && id > 0 && count < max;
+         id--) {
+        const struct eg_event_record *r = &g_ring[id % EG_EVENT_RING_SIZE];
+        if (r->conn.inode == inode)
+            out[count++] = *r;
+    }
+    pthread_mutex_unlock(&g_lock);
+
+    for (int i = 0; i < count / 2; i++) {
+        struct eg_event_record tmp = out[i];
+        out[i] = out[count - 1 - i];
+        out[count - 1 - i] = tmp;
+    }
+    return count;
+}
+
 uint64_t event_ring_last_id(void)
 {
     pthread_mutex_lock(&g_lock);
@@ -131,7 +156,10 @@ static void fill_record(struct eg_event_record *r, enum eg_log_level level,
                         const char *message)
 {
     memset(r, 0, sizeof(*r));
-    r->time = time(NULL);
+    struct timespec now;
+    clock_gettime(CLOCK_REALTIME, &now);
+    r->time = now.tv_sec;
+    r->time_ms = (int)(now.tv_nsec / 1000000);
     r->level = level;
     snprintf(r->tag, sizeof(r->tag), "%s", tag);
     r->pid = pi->pid;

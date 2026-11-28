@@ -28,6 +28,8 @@ void config_defaults(struct eg_config *out)
 {
     memset(out, 0, sizeof(*out));
     snprintf(out->pid_file, sizeof(out->pid_file), "%s", EG_DEFAULT_PID_FILE);
+    snprintf(out->incident_dir, sizeof(out->incident_dir), "%s",
+             EG_DEFAULT_INCIDENT_DIR);
     snprintf(out->policy_file, sizeof(out->policy_file), "%s",
              EG_DEFAULT_POLICY_FILE);
     out->block_timeout = EG_DEFAULT_BLOCK_TIMEOUT;
@@ -60,6 +62,7 @@ int config_load(const char *path, struct eg_config *out)
     to_absolute(out->pid_file, sizeof(out->pid_file));
     to_absolute(out->policy_file, sizeof(out->policy_file));
     to_absolute(out->log_file, sizeof(out->log_file));
+    to_absolute(out->incident_dir, sizeof(out->incident_dir));
     to_absolute(out->api_key_file, sizeof(out->api_key_file));
     to_absolute(out->web_root, sizeof(out->web_root));
     return 0;
@@ -92,6 +95,8 @@ static int apply_option(struct eg_config *out, const char *key,
         return parse_yes_no(value, &out->daemon);
     if (strcmp(key, "pid_file") == 0)
         return copy_value(value, out->pid_file, sizeof(out->pid_file));
+    if (strcmp(key, "incident_dir") == 0)
+        return copy_value(value, out->incident_dir, sizeof(out->incident_dir));
     if (strcmp(key, "policy_file") == 0)
         return copy_value(value, out->policy_file, sizeof(out->policy_file));
     if (strcmp(key, "block_timeout") == 0)

@@ -21,11 +21,19 @@ int responder_init(void);
 int responder_cleanup(void);
 
 /**
- * pid와 그 자손 전체 SIGKILL
+ * pid와 그 자손을 victims에 추가 (이미 있는 pid는 제외), 최대 max개
+ * freeze면 pid를 먼저 SIGSTOP (수집 중 추가 fork 방지)
  * pid 1과 자기 자신은 제외
- * 반환값: kill한 프로세스 수, 실패 시 -1
+ * 반환값: 추가 후 victims 개수, 대상이 아니거나 실패 시 n 그대로
  */
-int responder_kill_tree(pid_t pid);
+int responder_collect_tree(pid_t pid, int freeze, pid_t *victims, int n,
+                           int max);
+
+/**
+ * victims를 뒤에서부터(자손 먼저) SIGKILL, 성공 여부를 killed[i]에 기록
+ * 반환값: kill한 프로세스 수
+ */
+int responder_kill_pids(const pid_t *victims, int n, int *killed);
 
 /**
  * 목적지 (IP . 포트)를 timeout초 동안 차단

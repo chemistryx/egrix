@@ -65,6 +65,12 @@ int sse_format_conn(char *buf, size_t size, enum eg_conn_change change,
  * live 전에는 전송 제한 안에서 대기, live 후에는 대기 없이 한 번에 전송
  * 받는 쪽이 느려 한 번에 보내지 못하면 -1 (브라우저가 재접속해 다시 동기화)
  */
+/**
+ * incidents 메시지 작성 (data는 /api/incidents 목록 항목 하나)
+ * 반환값: 길이, buf가 부족하면 -1
+ */
+int sse_format_incident(char *buf, size_t size, json_object *summary);
+
 int sse_send(struct eg_sse_stream *s, const char *buf, int len);
 
 #endif // EGRIX_SSE_H

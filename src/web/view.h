@@ -26,4 +26,13 @@ json_object *view_conn(const struct eg_conn_entry *e);
  */
 json_object *view_event(const struct eg_event_record *r);
 
+// 판정 필드 (verdict, source, confidence, category, signals, reason)를 obj에 추가
+void view_add_judgement(json_object *obj, const struct eg_judgement *j);
+
+// ISO 8601 시각 문자열 객체 ("2026-11-24T21:30:00+09:00")
+json_object *view_time(time_t t);
+
+// 밀리초 포함 ISO 8601 시각 ("2026-11-24T21:30:00.123+09:00")
+json_object *view_time_ms(time_t t, int ms);
+
 #endif // EGRIX_VIEW_H

@@ -20,6 +20,7 @@
 #define EG_DEFAULT_WEB_PORT 7749
 #define EG_DEFAULT_WEB_ROOT "ui/dist"
 #define EG_DEFAULT_PID_FILE "/run/egrixd.pid"
+#define EG_DEFAULT_INCIDENT_DIR "/var/lib/egrix/incidents"
 #define EG_ADDR_LEN 16 // IPv4 문자열 최대 길이 + 1
 #define EG_WEB_USER_LEN 64
 #define EG_WEB_PASSWORD_LEN 128
@@ -39,6 +40,7 @@ struct eg_config {
     enum eg_hold_mode hold;
     int review_timeout; // 사용자 결정을 기다리는 시간 (초)
     int review_block; // 시간 안에 결정이 없으면 1: 차단, 0: 허용
+    char incident_dir[PATH_MAX]; // 침해 분석 보고서 저장 디렉터리 (dry-run 제외)
     char api_key_file[PATH_MAX]; // OpenAI API 키 파일, 비어 있으면 LLM 미사용
     double llm_threshold; // LLM block을 실제 차단으로 실행하는 최소 confidence
     char web_addr[EG_ADDR_LEN]; // 대시보드 수신 주소, 루프백 외에는 외부 노출

@@ -25,6 +25,7 @@
 #include "core/version.h"
 #include "detect/policy.h"
 #include "llm/llm.h"
+#include "respond/incident.h"
 #include "respond/responder.h"
 #include "web/auth.h"
 #include "web/web.h"
@@ -164,6 +165,8 @@ static int setup(const char *config_path, int verbose)
         log_error("event notification pipe creation failed");
         return -1;
     }
+    if (incident_init(g_config.incident_dir, g_dry_run) < 0)
+        return -1;
 
     g_use_llm = init_llm(g_config.api_key_file);
 
@@ -294,9 +297,13 @@ static int start_threads(void)
 
     review_init(&g_config, g_dry_run);
 
-    int rc = engine_start(&g_config, g_dry_run, g_use_llm);
+    int rc = incident_start(g_use_llm);
+    if (rc < 0)
+        log_error("incident analysis thread start failed");
     if (rc == 0)
-        rc = web_start(g_config.web_root);
+        rc = engine_start(&g_config, g_dry_run, g_use_llm);
+    if (rc == 0)
+        rc = web_start(g_config.web_root, g_dry_run);
 
     pthread_sigmask(SIG_SETMASK, &old, NULL);
     return rc;
@@ -311,6 +318,7 @@ static void shutdown_all(void)
     int resumed = engine_stop();
     if (resumed > 0)
         log_info("resumed %d held process(es)", resumed);
+    incident_cleanup();
 
     if (!g_dry_run) {
         if (responder_cleanup() == 0)

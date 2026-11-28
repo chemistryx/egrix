@@ -4,6 +4,7 @@
 #include "core/review.h"
 #include "detect/blocklist.h"
 #include "llm/llm.h"
+#include "respond/incident.h"
 #include "respond/responder.h"
 #include "scan/inode_map.h"
 
@@ -36,7 +37,7 @@ static void *responder_main(void *arg);
 static void apply_llm_verdict(const struct eg_judge_req *req,
                               struct eg_judgement *j);
 static void execute_block(const struct eg_block_req *req);
-static int kill_holders(unsigned long inode);
+static int collect_victims(unsigned long inode, pid_t *victims);
 static int release_all(void);
 
 
@@ -107,12 +108,12 @@ int engine_submit_judge(const struct eg_conn *c, const struct eg_proc_info *pi,
 }
 
 int engine_submit_block(const struct eg_conn *c, const struct eg_proc_info *pi,
-                        const char *reason)
+                        const struct eg_judgement *j)
 {
     struct eg_block_req req;
     req.conn = *c;
     req.proc = *pi;
-    snprintf(req.reason, sizeof(req.reason), "%s", reason);
+    req.judgement = *j;
     return queue_push(&g_block_queue, &req);
 }
 
@@ -218,7 +219,7 @@ static void apply_llm_verdict(const struct eg_judge_req *req,
         return;
 
     blocklist_add(&req->proc, j, g_cfg->block_timeout);
-    engine_submit_block(&req->conn, &req->proc, j->reason);
+    engine_submit_block(&req->conn, &req->proc, j);
 }
 
 static void *responder_main(void *arg)
@@ -231,43 +232,58 @@ static void *responder_main(void *arg)
     return NULL;
 }
 
+/**
+ * 소켓 보유 프로세스와 자손을 모아 kill 직전 상태를 기록한 뒤 종료, 목적지 차단
+ * dry-run은 기록만 하고 kill, nft 생략 (프로세스를 멈추지도 않음)
+ */
 static void execute_block(const struct eg_block_req *req)
 {
+    static pid_t victims[EG_MAX_VICTIMS];
+    static int killed[EG_MAX_VICTIMS];
+    int n = collect_victims(req->conn.inode, victims);
+    incident_snapshot(&g_responder_map, victims, n);
+
+    struct eg_incident_response resp = {
+        .dry_run = g_dry_run,
+        .victims = n,
+        .block_timeout = g_cfg->block_timeout,
+    };
+
     if (g_dry_run) {
-        event_action(&req->conn, &req->proc, "dry-run, kill and nft skipped");
-        return;
+        event_action(&req->conn, &req->proc,
+                     "dry-run, kill and nft skipped");
+    } else {
+        int count = responder_kill_pids(victims, n, killed);
+        resp.killed = killed;
+        resp.nft_ok = responder_block_dst(&req->conn,
+                                          g_cfg->block_timeout) == 0;
+        event_action(&req->conn, &req->proc, "killed %d process(es), %s (%ds)",
+                     count, resp.nft_ok ? "nft blocked" : "nft failed",
+                     g_cfg->block_timeout);
     }
 
-    int killed = kill_holders(req->conn.inode);
-
-    const char *nft = "nft blocked";
-    if (responder_block_dst(&req->conn, g_cfg->block_timeout) < 0)
-        nft = "nft failed";
-
-    event_action(&req->conn, &req->proc, "killed %d process(es), %s (%ds)",
-                 killed, nft, g_cfg->block_timeout);
+    incident_create(&req->conn, &req->proc, &req->judgement, &resp);
 }
 
 /**
- * 실행 시점 기준으로 소켓 보유 프로세스를 다시 찾아 종료
+ * 실행 시점 기준으로 소켓 보유 프로세스와 그 자손 수집
  * 요청 이후 fork한 자식까지 포함하기 위해 inode 맵 재생성
+ * dry-run이 아니면 수집하면서 SIGSTOP (추가 fork 방지)
+ * 반환값: victims에 저장한 수
  */
-static int kill_holders(unsigned long inode)
+static int collect_victims(unsigned long inode, pid_t *victims)
 {
     if (build_inode_map(&g_responder_map) < 0)
         return 0;
 
     pid_t holders[EG_MAX_HOLDERS];
-    int n = inode_map_find_all(&g_responder_map, inode, holders,
-                               EG_MAX_HOLDERS);
-    int killed = 0;
-
-    for (int i = 0; i < n; i++) {
-        int k = responder_kill_tree(holders[i]);
-        if (k > 0)
-            killed += k;
-    }
-    return killed;
+    int n_holders = inode_map_find_all(&g_responder_map, inode, holders,
+                                       EG_MAX_HOLDERS);
+    int n = 0;
+    for (int i = 0; i < n_holders; i++)
+        n = responder_collect_tree(holders[i], !g_dry_run, victims, n,
+                                   EG_MAX_VICTIMS);
+    return n;
 }
 
 // 보류 목록의 모든 프로세스에 SIGCONT, 재개한 수 반환

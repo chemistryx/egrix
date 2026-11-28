@@ -121,6 +121,11 @@ int sse_format_conn(char *buf, size_t size, enum eg_conn_change change,
     return len;
 }
 
+int sse_format_incident(char *buf, size_t size, json_object *summary)
+{
+    return format(buf, size, "incidents", 0, summary);
+}
+
 int sse_send(struct eg_sse_stream *s, const char *buf, int len)
 {
     if (s->live)

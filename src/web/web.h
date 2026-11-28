@@ -19,9 +19,9 @@ int web_listen(const char *addr, uint16_t port);
 
 /**
  * web_listen 이후 웹 스레드 시작, 실패 시 -1
- * web_root는 대시보드 화면 파일 디렉터리
+ * web_root는 대시보드 화면 파일 디렉터리, dry_run은 /api/status의 실행 모드
  */
-int web_start(const char *web_root);
+int web_start(const char *web_root, int dry_run);
 
 // 웹 스레드 종료 대기, 열린 연결과 수신 소켓 닫기
 void web_stop(void);
