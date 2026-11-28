@@ -49,6 +49,7 @@ export type ConnectionChange =
 
 export interface Status {
   version: string;
+  mode: "enforcing" | "dry-run"; // dry-run이면 kill, nft 생략
   uptime_sec: number;
   counts: { block: number; review: number; action: number; error: number };
 }
@@ -67,6 +68,77 @@ export interface EventPage {
   events: EgrixEvent[];
   last_id: number;
   has_more: boolean;
+}
+
+export type AnalysisState = "none" | "pending" | "done" | "failed";
+export type Severity = "low" | "medium" | "high" | "critical";
+
+// GET /api/incidents, 스트림 incidents 메시지의 보고서 요약
+export interface IncidentSummary {
+  id: number;
+  time: string;
+  conn_id: number; // 차단한 연결의 소켓 inode
+  pid: number;
+  process: string;
+  user: string;
+  remote: string;
+  source: string; // 차단 계기: "rule", "LLM", "user", "blocklist" 등
+  category: string;
+  dry_run: boolean;
+  victims: number;
+  killed: number;
+  analysis_state: AnalysisState;
+  severity: Severity | null; // 분석 전이면 null
+  attack_type_en: string | null;
+  attack_type_ko: string | null;
+}
+
+// kill 직전 스냅샷의 대상 프로세스 (읽기 실패 시 pid와 연결만)
+export interface IncidentProcess {
+  pid: number;
+  ppid?: number;
+  process?: string;
+  comm?: string;
+  user?: string;
+  exe?: string;
+  exe_deleted?: boolean;
+  cmdline?: string;
+  cwd?: string;
+  connections: string[];
+  killed: boolean | null; // dry-run이면 null
+}
+
+// LLM 분석 (문장은 영어 _en, 한국어 _ko)
+export interface IncidentAnalysis {
+  severity: Severity;
+  mitre: string[];
+  attack_type_en: string;
+  attack_type_ko: string;
+  summary_en: string;
+  summary_ko: string;
+  impact_en: string;
+  impact_ko: string;
+  actions_en: string[];
+  actions_ko: string[];
+}
+
+// GET /api/incidents?id=N
+export interface Incident extends Omit<ProcFields, "comm"> {
+  id: number;
+  time: string;
+  conn_id: number;
+  judgement: JudgementFields;
+  processes: IncidentProcess[];
+  response: {
+    dry_run: boolean;
+    victims: number;
+    killed: number;
+    nft: { target: string; ok: boolean; expires: string } | null;
+    blocklisted: boolean;
+  };
+  timeline: EgrixEvent[];
+  analysis_state: AnalysisState;
+  analysis: IncidentAnalysis | null;
 }
 
 export type ApiResult<T> =

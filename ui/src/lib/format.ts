@@ -32,11 +32,17 @@ export function clock(sec: number): string {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-// ISO 8601 시각 -> 브라우저 시간대의 "12:34:56", withDate면 "2026-11-26 12:34:56"
-export function eventTime(iso: string, withDate: boolean): string {
+/**
+ * ISO 8601 시각 -> 브라우저 시간대의 "12:34:56"
+ * withDate면 "2026-11-26 12:34:56", withMs면 초 뒤에 ".123"
+ */
+export function eventTime(iso: string, withDate: boolean,
+                          withMs = false): string {
   const d = new Date(iso);
-  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}:` +
-               pad(d.getSeconds());
+  let time = `${pad(d.getHours())}:${pad(d.getMinutes())}:` +
+             pad(d.getSeconds());
+  if (withMs)
+    time += `.${String(d.getMilliseconds()).padStart(3, "0")}`;
   if (!withDate)
     return time;
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ` +

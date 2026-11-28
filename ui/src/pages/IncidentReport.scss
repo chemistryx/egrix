@@ -1,0 +1,157 @@
+@use "@/styles/mixins" as *;
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: none;
+
+  &:hover {
+    color: var(--text);
+  }
+}
+
+.report-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+
+  h1 {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 4px;
+    font-size: 20px;
+  }
+
+}
+
+// 제목 아래 항목: 흐린 이름 뒤에 값, 항목 사이 간격
+.report-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin: 0;
+  font-size: 13px;
+
+  dt {
+    color: var(--muted);
+  }
+
+  dd {
+    margin: 0 20px 0 6px;
+    color: var(--text-soft);
+  }
+}
+
+.report-id {
+  margin-left: -4px;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.tag {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--subtle);
+  color: var(--text-soft);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.report {
+  .judgement-reason {
+    margin: 0 0 10px;
+    line-height: 1.6;
+  }
+
+  // 카드의 항목 목록 (타임라인 상세 행의 dl과 구분)
+  .fields {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+
+    dt {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 20px;
+    }
+
+    dd {
+      min-width: 0;
+      margin: 0;
+      color: var(--text-soft);
+      font-family: $mono;
+      font-size: 12.5px;
+      line-height: 20px;
+      overflow-wrap: anywhere;
+    }
+
+    .chain .icon {
+      margin: 0 6px;
+      color: var(--faint);
+      vertical-align: -1px;
+    }
+  }
+
+  .field {
+    display: grid;
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+
+.analysis {
+  h4 {
+    margin: 14px 0 6px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  p {
+    max-width: 900px;
+    margin: 0;
+    line-height: 1.6;
+  }
+
+  ol {
+    max-width: 900px;
+    margin: 0;
+    padding-left: 20px;
+    line-height: 1.6;
+  }
+}
+
+.chips-static {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+
+  span {
+    padding: 1px 8px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--panel);
+    color: var(--text-soft);
+    font-size: 12px;
+  }
+}
+
+.report-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.processes .cmd {
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

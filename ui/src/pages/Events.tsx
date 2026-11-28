@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Button } from "@/components/common/Button";
 import { Icon } from "@/components/common/Icon";
-import { EventRow } from "@/components/events/EventRow";
+import { EventHead, EventRow } from "@/components/events/EventRow";
 import { toggleId } from "@/components/table/ExpandableRow";
 import { usePopover } from "@/hooks/popover";
 import { classes } from "@/lib/classes";
@@ -252,17 +252,7 @@ export function Events() {
 
       <section className="panel table-card">
         <table>
-          <thead>
-            <tr>
-              <th>Time</th>
-              <th>Event</th>
-              <th>Process</th>
-              <th>PID</th>
-              <th>Destination</th>
-              <th>Category</th>
-              <th>Message</th>
-            </tr>
-          </thead>
+          <EventHead />
           <tbody>
             {rows.map(({ ev, fresh }) => (
               <EventRow key={ev.id} ev={ev} fresh={fresh} withDate

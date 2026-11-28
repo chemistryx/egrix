@@ -3,11 +3,13 @@ import { Link, NavLink, Outlet } from "react-router";
 import { Button } from "@/components/common/Button";
 import { Icon } from "@/components/common/Icon";
 import { Logo } from "@/components/common/Logo";
-import { Toast, notifyReview } from "@/components/notifications/Toast";
+import {
+  Toast, notifyIncident, notifyReview,
+} from "@/components/notifications/Toast";
 import { usePopover } from "@/hooks/popover";
 import { formatUptime } from "@/lib/format";
 import {
-  reconnect, startLive, subscribeEvents, useLive,
+  reconnect, startLive, subscribeEvents, subscribeIncidents, useLive,
 } from "@/stores/live";
 import "./AppLayout.scss";
 
@@ -15,6 +17,7 @@ const TABS = [
   ["/", "Dashboard"],
   ["/connections", "Connections"],
   ["/events", "Events"],
+  ["/incidents", "Incidents"],
 ] as const;
 
 export function AppLayout() {
@@ -22,7 +25,12 @@ export function AppLayout() {
 
   useEffect(() => {
     startLive();
-    return subscribeEvents(notifyReview);
+    const unsubscribeEvents = subscribeEvents(notifyReview);
+    const unsubscribeIncidents = subscribeIncidents(notifyIncident);
+    return () => {
+      unsubscribeEvents();
+      unsubscribeIncidents();
+    };
   }, []);
 
   return (
@@ -31,9 +39,10 @@ export function AppLayout() {
         <Link to="/" className="brand"><Logo height={24} /></Link>
         <nav>
           {TABS.map(([to, label]) => (
-            <NavLink key={to} to={to} end>{label}</NavLink>
+            <NavLink key={to} to={to} end={to === "/"}>{label}</NavLink>
           ))}
         </nav>
+        <DryRunBadge />
         <Account />
       </header>
       {!connected && (
@@ -47,6 +56,18 @@ export function AppLayout() {
       <Footer />
       <Toast />
     </div>
+  );
+}
+
+// dry-run으로 실행 중일 때만 표시 (차단이 실제로 일어나지 않음)
+function DryRunBadge() {
+  const dryRun = useLive((s) => s.status?.mode === "dry-run");
+  if (!dryRun)
+    return null;
+  return (
+    <span className="mode-badge" title="Kill and nft blocking are skipped.">
+      Dry run
+    </span>
   );
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from "react";
+import { Link } from "react-router";
 import { Toaster, toast } from "sonner";
 import { Button } from "@/components/common/Button";
 import { Icon } from "@/components/common/Icon";
@@ -6,11 +7,12 @@ import {
   ReviewActions, type ReviewAction,
 } from "@/components/connections/ReviewActions";
 import { useLive } from "@/stores/live";
-import type { EgrixEvent } from "@/types/api";
+import type { EgrixEvent, IncidentSummary } from "@/types/api";
 import "./Toast.scss";
 
 const VISIBLE_TOASTS = 4;
 const RESULT_MS = 1000; // 결과 문구 표시 시간
+const INCIDENT_MS = 8000; // 차단 알림 표시 시간
 
 // 화면 오른쪽 위 알림 영역, 여러 개면 겹쳐 쌓이고 마우스를 올리면 펼침
 export function Toast() {
@@ -85,4 +87,38 @@ function resultText(decided: ReviewAction | null, verdict?: string,
   if (verdict === undefined)
     return "Connection closed.";
   return null;
+}
+
+// 새 침해 분석 보고서(차단 실행) 알림, 잠시 표시 후 닫힘
+export function notifyIncident(item: IncidentSummary) {
+  toast.custom((id) => <IncidentToast id={id} item={item} />, {
+    id: `incident-${item.id}`,
+    duration: INCIDENT_MS,
+  });
+}
+
+function IncidentToast({ id, item }: {
+  id: string | number;
+  item: IncidentSummary;
+}) {
+  return (
+    <div className="toast">
+      <div className="toast-head blocked">
+        <strong>Blocked</strong>
+        <Button variant="ghost" size="sm" iconOnly aria-label="Dismiss"
+                onClick={() => toast.dismiss(id)}>
+          <Icon name="close" />
+        </Button>
+      </div>
+      <div className="toast-target">
+        <span>{item.process}</span>
+        <span className="mono muted">{item.remote}</span>
+      </div>
+      <p className="toast-detail">{item.category || item.source}</p>
+      <Link className="toast-link" to={`/incidents/${item.id}`}
+            onClick={() => toast.dismiss(id)}>
+        View incident report
+      </Link>
+    </div>
+  );
 }

@@ -47,7 +47,7 @@ export function DetailRow({ item, colSpan, actions }: {
   );
 }
 
-function Chain({ parent }: { parent: string }) {
+export function Chain({ parent }: { parent: string }) {
   return (
     <span className="chain">
       {parent.split(" <- ").map((name, i) => (

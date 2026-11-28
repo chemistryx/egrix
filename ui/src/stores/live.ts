@@ -1,13 +1,14 @@
 /**
  * 앱 전체가 함께 쓰는 실시간 스트림(/api/stream) 하나와 그 상태
- * 연결 표, 데몬 상태, 끊김 여부, 로그인 사용자 보관, 이벤트는 구독자에게 전달
+ * 연결 표, 침해 분석 보고서 요약, 데몬 상태, 끊김 여부, 로그인 사용자 보관
+ * 이벤트와 새 보고서는 구독자에게 전달
  * 스트림이 닫히면 RETRY_MS 뒤 처음부터 다시 연결하고 epoch 증가
  */
 
 import { create } from "zustand";
 import { api, withQuery } from "@/lib/client";
 import type {
-  Connection, ConnectionChange, EgrixEvent, EventPage, Status,
+  Connection, ConnectionChange, EgrixEvent, EventPage, IncidentSummary, Status,
 } from "@/types/api";
 
 const RETRY_MS = 3000;
@@ -21,6 +22,7 @@ interface LiveState {
   synced: boolean; // 연결 표를 한 번이라도 받았으면 true
   connections: Record<number, Connection>;
   fresh: Record<number, true>; // 처음 받은 뒤에 새로 생긴 연결
+  incidents: Record<number, IncidentSummary> | null; // 불러오기 전이면 null
 }
 
 export const useLive = create<LiveState>(() => ({
@@ -31,11 +33,14 @@ export const useLive = create<LiveState>(() => ({
   synced: false,
   connections: {},
   fresh: {},
+  incidents: null,
 }));
 
 type EventListener = (ev: EgrixEvent) => void;
+type IncidentListener = (incident: IncidentSummary) => void;
 
 const listeners = new Set<EventListener>();
+const incidentListeners = new Set<IncidentListener>();
 let source: EventSource | null = null;
 let retryTimer = 0;
 let started = false;
@@ -67,6 +72,12 @@ export function reconnect() {
 export function subscribeEvents(listener: EventListener): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
+}
+
+// 스트림으로 새로 생긴 보고서 구독 (분석 완료 같은 갱신은 제외)
+export function subscribeIncidents(listener: IncidentListener): () => void {
+  incidentListeners.add(listener);
+  return () => incidentListeners.delete(listener);
 }
 
 /**
@@ -113,6 +124,7 @@ async function connect() {
   // 열릴 때마다 서버가 연결 표 전체를 다시 보내므로 비우고 시작
   es.addEventListener("open", () => {
     resetConnections();
+    loadIncidents();
     useLive.setState((s) => ({ connected: true, synced: true,
                                epoch: s.epoch + 1 }));
   });
@@ -121,6 +133,9 @@ async function connect() {
   });
   es.addEventListener("connections", (msg) => {
     queueChange(parseMessage<ConnectionChange>(msg));
+  });
+  es.addEventListener("incidents", (msg) => {
+    upsertIncident(parseMessage<IncidentSummary>(msg));
   });
   es.addEventListener("events", (msg) => {
     const ev = parseMessage<EgrixEvent>(msg);
@@ -145,6 +160,28 @@ function retryLater() {
 // SSE 메시지의 data(JSON) 해석
 export function parseMessage<T>(msg: Event): T {
   return JSON.parse((msg as MessageEvent<string>).data) as T;
+}
+
+// 스트림이 열릴 때마다 목록 전체를 다시 받음 (끊긴 동안 생긴 보고서 포함)
+function loadIncidents() {
+  api.get<IncidentSummary[]>("/api/incidents")
+    .then((list) => {
+      const incidents: Record<number, IncidentSummary> = {};
+      for (const item of list)
+        incidents[item.id] = item;
+      useLive.setState({ incidents });
+    })
+    .catch(() => {});
+}
+
+function upsertIncident(item: IncidentSummary) {
+  const known = useLive.getState().incidents;
+  const isNew = known !== null && !(item.id in known);
+  useLive.setState((s) => ({
+    incidents: { ...(s.incidents ?? {}), [item.id]: item },
+  }));
+  if (isNew)
+    incidentListeners.forEach((listener) => listener(item));
 }
 
 function queueChange(change: ConnectionChange) {

@@ -1,0 +1,11 @@
+tbody tr.link-row {
+  cursor: pointer;
+
+  &:hover {
+    background: var(--bg);
+  }
+}
+
+.incidents-table .title {
+  font-weight: 500;
+}

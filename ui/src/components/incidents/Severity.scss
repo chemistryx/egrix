@@ -1,0 +1,33 @@
+.severity {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+
+  &::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+}
+
+.s-critical,
+.s-high {
+  color: var(--block);
+}
+
+.s-medium {
+  color: var(--review);
+}
+
+.s-low {
+  color: var(--pending-text);
+}
+
+.severity-state {
+  color: var(--muted);
+  font-size: 12px;
+}
