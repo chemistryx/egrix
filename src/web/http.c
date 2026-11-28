@@ -9,6 +9,7 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/socket.h>
+#include <sys/uio.h>
 #include <unistd.h>
 
 static int parse_request_line(const char *buf, struct eg_http_request *out);
@@ -23,6 +24,7 @@ static int hex_value(char c);
 static int copy_header_value(const char *line, const char *name, char *out,
                              size_t size);
 static int send_all(int fd, const char *buf, size_t len);
+static int writev_all(int fd, struct iovec *iov, int count);
 static int close_keep_errno(int fd);
 
 
@@ -89,9 +91,11 @@ int http_send_headers(int fd, int status, const char *content_type,
     if (n < 0 || (size_t)n >= sizeof(head))
         return -1;
 
-    if (send_all(fd, head, (size_t)n) < 0)
-        return -1;
-    return send_all(fd, body, body_len);
+    struct iovec iov[2] = {
+        { .iov_base = head, .iov_len = (size_t)n },
+        { .iov_base = (void *)body, .iov_len = body_len },
+    };
+    return writev_all(fd, iov, body_len > 0 ? 2 : 1);
 }
 
 int http_send_raw(int fd, const char *buf, size_t len)
@@ -398,6 +402,29 @@ static int send_all(int fd, const char *buf, size_t len)
         if (n < 0)
             return -1;
         done += (size_t)n;
+    }
+    return 0;
+}
+
+// 헤더와 본문을 한 번에 전송, 일부만 전송되면 남은 부분부터 반복
+static int writev_all(int fd, struct iovec *iov, int count)
+{
+    while (count > 0) {
+        ssize_t n = writev(fd, iov, count);
+        if (n < 0 && errno == EINTR)
+            continue;
+        if (n < 0)
+            return -1;
+
+        while (count > 0 && (size_t)n >= iov->iov_len) {
+            n -= (ssize_t)iov->iov_len;
+            iov++;
+            count--;
+        }
+        if (count > 0) {
+            iov->iov_base = (char *)iov->iov_base + n;
+            iov->iov_len -= (size_t)n;
+        }
     }
     return 0;
 }
