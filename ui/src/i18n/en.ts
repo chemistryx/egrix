@@ -90,6 +90,7 @@ export const en = {
   "connections.searchLabel": "Search connections",
   "connections.none": "No outbound connections.",
   "connections.noMatch": "No matching connections.",
+  "connections.closed": "The connection has already closed.",
 
   // 이벤트
   "events.filterLabel": "Filter expression",

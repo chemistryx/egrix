@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Chips } from "@/components/common/Chips";
 import { Icon } from "@/components/common/Icon";
 import { ConnectionTable } from "@/components/connections/ConnectionTable";
+import { notifyMessage } from "@/components/notifications/Toast";
 import { useNow } from "@/hooks/now";
 import { useTranslation, type MessageKey } from "@/i18n";
 import { sortConnections } from "@/lib/connections";
@@ -31,8 +32,16 @@ export function Connections() {
   const [verdict, setVerdict] = useState<Verdict | "">("");
   const [search, setSearch] = useState("");
   const t = useTranslation();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const openParam = params.get("open");
+
+  // 펼칠 연결이 이미 닫혔으면 안내 후 주소에서 제거
+  useEffect(() => {
+    if (!synced || openParam === null || openParam in connections)
+      return;
+    notifyMessage(t("connections.closed"));
+    setParams({}, { replace: true });
+  }, [synced, openParam]);
 
   const list = Object.values(connections);
   const query = search.trim().toLowerCase();

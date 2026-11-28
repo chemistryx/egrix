@@ -16,6 +16,7 @@ import "./Toast.scss";
 const VISIBLE_TOASTS = 4;
 const RESULT_MS = 1000; // 결과 문구 표시 시간
 const INCIDENT_MS = 8000; // 차단 알림 표시 시간
+const MESSAGE_MS = 4000; // 안내 문구 표시 시간
 
 // 화면 오른쪽 위 알림 영역, 여러 개면 겹쳐 쌓이고 마우스를 올리면 펼침
 export function Toast() {
@@ -100,6 +101,14 @@ function resultText(decided: ReviewAction | null, verdict?: string,
   if (verdict === undefined)
     return "review.resultClosed";
   return null;
+}
+
+// 한 줄 안내 문구, 잠시 표시 후 닫힘 (같은 문구는 하나만 표시)
+export function notifyMessage(text: string) {
+  toast.custom(() => <div className="toast toast-message">{text}</div>, {
+    id: `message-${text}`,
+    duration: MESSAGE_MS,
+  });
 }
 
 // 새 침해 분석 보고서(차단 실행) 알림, 잠시 표시 후 닫힘

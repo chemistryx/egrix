@@ -92,6 +92,7 @@ export const ko: Record<MessageKey, string> = {
   "connections.searchLabel": "연결 검색",
   "connections.none": "아웃바운드 연결이 없습니다.",
   "connections.noMatch": "일치하는 연결이 없습니다.",
+  "connections.closed": "연결이 이미 종료되었습니다.",
 
   // 이벤트
   "events.filterLabel": "필터 식",

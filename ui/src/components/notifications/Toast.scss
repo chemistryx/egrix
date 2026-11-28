@@ -28,6 +28,11 @@ html [data-sonner-toaster] {
   color: var(--block);
 }
 
+.toast-message {
+  color: var(--text);
+  font-size: 13px;
+}
+
 .toast-meta {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

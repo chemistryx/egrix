@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { Button } from "@/components/common/Button";
 import { CodeText } from "@/components/common/CodeText";
 import { FieldLabel } from "@/components/common/FieldLabel";
@@ -8,6 +8,7 @@ import { Pill, PillList } from "@/components/common/Pill";
 import { Tooltip } from "@/components/common/Tooltip";
 import { EventHead, EventRow } from "@/components/events/EventRow";
 import { Severity } from "@/components/incidents/Severity";
+import { notifyMessage } from "@/components/notifications/Toast";
 import { toggleId } from "@/components/table/ExpandableRow";
 import { Chain } from "@/components/table/DetailRow";
 import { ApiError, api } from "@/lib/client";
@@ -26,15 +27,23 @@ export function IncidentReport() {
   const [error, setError] = useState<MessageKey | "">("");
   const lang = useLang((s) => s.lang);
   const t = useTranslation();
+  const navigate = useNavigate();
 
+  // 없는 보고서면 목록으로 이동, 그 외 실패는 이 페이지에 표시
   useEffect(() => {
     api.get<Incident>("/api/incidents", { params: { id } })
       .then((data) => {
         setIncident(data);
         setError("");
       })
-      .catch((e) => setError(e instanceof ApiError && e.status === 404
-                             ? "incident.notFound" : "common.requestFailed"));
+      .catch((e) => {
+        if (e instanceof ApiError && e.status === 404) {
+          notifyMessage(t("incident.notFound"));
+          navigate("/incidents", { replace: true });
+          return;
+        }
+        setError("common.requestFailed");
+      });
   }, [id, state]);
 
   if (incident === null) {
