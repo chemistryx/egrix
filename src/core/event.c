@@ -15,7 +15,8 @@
 static enum eg_log_level judgement_level(const struct eg_judgement *j);
 static void record(enum eg_log_level level, const char *tag,
                    const struct eg_conn *c, const struct eg_proc_info *pi,
-                   const struct eg_judgement *j, const char *msg);
+                   const struct eg_judgement *j, const char *msg,
+                   const char *msg_ko);
 static void print_detail(enum eg_log_level level, const struct eg_conn *c,
                          const struct eg_proc_info *pi,
                          const struct eg_judgement *j);
@@ -29,9 +30,9 @@ static void print_chain_field(const struct eg_proc_info *pi);
 
 void event_brief(enum eg_log_level level, const char *tag,
                  const struct eg_conn *c, const struct eg_proc_info *pi,
-                 const char *msg)
+                 const char *msg, const char *msg_ko)
 {
-    record(level, tag, c, pi, NULL, msg);
+    record(level, tag, c, pi, NULL, msg, msg_ko);
     if (!log_enabled(level))
         return;
 
@@ -45,7 +46,7 @@ void event_judgement(const struct eg_conn *c, const struct eg_proc_info *pi,
                      const struct eg_judgement *j)
 {
     enum eg_log_level level = judgement_level(j);
-    record(level, eg_verdict_str(j->verdict), c, pi, j, NULL);
+    record(level, eg_verdict_str(j->verdict), c, pi, j, NULL, NULL);
     if (!log_enabled(level))
         return;
 
@@ -62,15 +63,9 @@ void event_judgement(const struct eg_conn *c, const struct eg_proc_info *pi,
 }
 
 void event_action(const struct eg_conn *c, const struct eg_proc_info *pi,
-                  const char *fmt, ...)
+                  const char *msg, const char *msg_ko)
 {
-    char msg[512];
-    va_list ap;
-    va_start(ap, fmt);
-    vsnprintf(msg, sizeof(msg), fmt, ap);
-    va_end(ap);
-
-    event_brief(EG_LOG_WARN, "ACTION", c, pi, msg);
+    event_brief(EG_LOG_WARN, "ACTION", c, pi, msg, msg_ko);
 }
 
 void event_note(enum eg_log_level level, const char *tag, const char *process,
@@ -111,10 +106,11 @@ static enum eg_log_level judgement_level(const struct eg_judgement *j)
 // 기록 기준 레벨 이상이면 대시보드용 링 버퍼에 보관
 static void record(enum eg_log_level level, const char *tag,
                    const struct eg_conn *c, const struct eg_proc_info *pi,
-                   const struct eg_judgement *j, const char *msg)
+                   const struct eg_judgement *j, const char *msg,
+                   const char *msg_ko)
 {
     if (level >= EG_RECORD_MIN_LEVEL)
-        event_ring_push(level, tag, c, pi, j, msg);
+        event_ring_push(level, tag, c, pi, j, msg, msg_ko);
 }
 
 // 요약 줄과 필드 줄 (exe, user, cmdline, parent, cwd, signals, reason)

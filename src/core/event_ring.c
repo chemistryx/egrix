@@ -17,7 +17,7 @@ static void fill_record(struct eg_event_record *r, enum eg_log_level level,
                         const char *tag, const struct eg_conn *c,
                         const struct eg_proc_info *pi,
                         const struct eg_judgement *judgement,
-                        const char *message);
+                        const char *message, const char *message_ko);
 static uint64_t oldest_id(void);
 static void count_tag(const char *tag);
 
@@ -25,14 +25,14 @@ static void count_tag(const char *tag);
 void event_ring_push(enum eg_log_level level, const char *tag,
                      const struct eg_conn *c, const struct eg_proc_info *pi,
                      const struct eg_judgement *judgement,
-                     const char *message)
+                     const char *message, const char *message_ko)
 {
     pthread_mutex_lock(&g_lock);
 
     // id를 링 크기로 나눈 나머지 칸에 기록 (가득 차면 가장 오래된 칸 재사용)
     g_last_id++;
     struct eg_event_record *r = &g_ring[g_last_id % EG_EVENT_RING_SIZE];
-    fill_record(r, level, tag, c, pi, judgement, message);
+    fill_record(r, level, tag, c, pi, judgement, message, message_ko);
     r->id = g_last_id;
     count_tag(tag);
 
@@ -153,7 +153,7 @@ static void fill_record(struct eg_event_record *r, enum eg_log_level level,
                         const char *tag, const struct eg_conn *c,
                         const struct eg_proc_info *pi,
                         const struct eg_judgement *judgement,
-                        const char *message)
+                        const char *message, const char *message_ko)
 {
     memset(r, 0, sizeof(*r));
     struct timespec now;
@@ -175,4 +175,6 @@ static void fill_record(struct eg_event_record *r, enum eg_log_level level,
     }
     if (message != NULL)
         snprintf(r->message, sizeof(r->message), "%s", message);
+    if (message_ko != NULL)
+        snprintf(r->message_ko, sizeof(r->message_ko), "%s", message_ko);
 }

@@ -171,7 +171,8 @@ static void block_reverse_shell(const struct eg_conn *c, pid_t shell_pid)
     event_judgement(c, &pi, &j);
     if (engine_submit_block(c, &pi, &j) < 0)
         event_brief(EG_LOG_ERROR, "ERROR", c, &pi,
-                    "block queue full, request dropped");
+                    "block queue full, request dropped",
+                    "차단 대기열이 가득 차 요청 누락");
 }
 
 // 새 연결 판정: 허용 목록 검사 후 해당 없으면 LLM 판정 요청
@@ -187,7 +188,7 @@ static void judge_new(const struct eg_conn *c, const struct eg_proc_info *pi,
     }
 
     set_judgement(j, v, "rule", reason, reason_ko);
-    event_brief(EG_LOG_DEBUG, eg_verdict_str(v), c, pi, reason);
+    event_brief(EG_LOG_DEBUG, eg_verdict_str(v), c, pi, reason, reason_ko);
 }
 
 /**
@@ -221,7 +222,8 @@ static void judge_with_llm(const struct eg_conn *c,
     if (!g_use_llm) {
         judgement_set_reason(j, "LLM disabled", "LLM 사용 안 함");
         event_brief(EG_LOG_INFO, "PENDING", c, pi,
-                    "no matching rule, LLM disabled");
+                    "no matching rule, LLM disabled",
+                    "일치하는 규칙 없음, LLM 사용 안 함");
         return;
     }
     if (!verdict_cache_reserve(&key))
@@ -230,14 +232,18 @@ static void judge_with_llm(const struct eg_conn *c,
     if (engine_submit_judge(c, pi, &key) < 0) {
         verdict_cache_remove(&key);
         judgement_set_reason(j, "judge queue full", "판정 대기열이 가득 참");
-        event_brief(EG_LOG_WARN, "PENDING", c, pi, "judge queue full, skipped");
+        event_brief(EG_LOG_WARN, "PENDING", c, pi, "judge queue full, skipped",
+                    "판정 대기열이 가득 차 판정 생략");
         return;
     }
 
     const char *msg = "no matching rule, sent to LLM";
-    if (g_cfg->hold == EG_HOLD_ALL)
+    const char *msg_ko = "일치하는 규칙 없음, LLM 판정 요청";
+    if (g_cfg->hold == EG_HOLD_ALL) {
         msg = "no matching rule, sent to LLM, process held";
-    event_brief(EG_LOG_INFO, "PENDING", c, pi, msg);
+        msg_ko = "일치하는 규칙 없음, LLM 판정 요청, 프로세스 일시정지";
+    }
+    event_brief(EG_LOG_INFO, "PENDING", c, pi, msg, msg_ko);
 }
 
 /**

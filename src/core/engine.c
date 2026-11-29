@@ -178,9 +178,13 @@ static void *worker_main(void *arg)
             engine_release(req.held_pid, 1);
             verdict_cache_remove(&req.key);
             char msg[EG_REASON_LEN + 32];
+            char msg_ko[EG_REASON_KO_LEN + 64];
             snprintf(msg, sizeof(msg), "LLM failed, not blocked: %s",
                      j.reason);
-            event_brief(EG_LOG_ERROR, "ERROR", &req.conn, &req.proc, msg);
+            snprintf(msg_ko, sizeof(msg_ko), "LLM 판정 실패, 차단하지 않음: %s",
+                     j.reason_ko[0] ? j.reason_ko : j.reason);
+            event_brief(EG_LOG_ERROR, "ERROR", &req.conn, &req.proc, msg,
+                        msg_ko);
             continue;
         }
 
@@ -251,15 +255,22 @@ static void execute_block(const struct eg_block_req *req)
 
     if (g_monitor) {
         event_action(&req->conn, &req->proc,
-                     "monitor mode, kill and nft skipped");
+                     "monitor mode, kill and nft skipped",
+                     "모니터링 모드, 강제 종료와 nft 차단 생략");
     } else {
         int count = responder_kill_pids(victims, n, killed);
         resp.killed = killed;
         resp.nft_ok = responder_block_dst(&req->conn,
                                           g_cfg->block_timeout) == 0;
-        event_action(&req->conn, &req->proc, "killed %d process(es), %s (%ds)",
-                     count, resp.nft_ok ? "nft blocked" : "nft failed",
-                     g_cfg->block_timeout);
+        char msg[128];
+        char msg_ko[128];
+        snprintf(msg, sizeof(msg), "killed %d process(es), %s (%ds)", count,
+                 resp.nft_ok ? "nft blocked" : "nft failed",
+                 g_cfg->block_timeout);
+        snprintf(msg_ko, sizeof(msg_ko), "프로세스 %d개 강제 종료, %s (%d초)",
+                 count, resp.nft_ok ? "nft 차단" : "nft 차단 실패",
+                 g_cfg->block_timeout);
+        event_action(&req->conn, &req->proc, msg, msg_ko);
     }
 
     incident_create(&req->conn, &req->proc, &req->judgement, &resp);

@@ -35,16 +35,17 @@ struct eg_event_record {
     int has_judgement; // 판정 이벤트면 1, 그 외(PENDING, ACTION 등)는 message만
     struct eg_judgement judgement;
     char message[EG_REASON_LEN];
+    char message_ko[EG_REASON_KO_LEN]; // message의 한국어, 없으면 빈 문자열
 };
 
 /**
  * 이벤트 기록, id와 시각은 이 함수가 채움
- * judgement, message는 각각 없으면 NULL
+ * judgement, message, message_ko는 각각 없으면 NULL
  */
 void event_ring_push(enum eg_log_level level, const char *tag,
                      const struct eg_conn *c, const struct eg_proc_info *pi,
                      const struct eg_judgement *judgement,
-                     const char *message);
+                     const char *message, const char *message_ko);
 
 /**
  * id가 since보다 큰 이벤트를 오래된 순으로 out에 최대 max개 복사

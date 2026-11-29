@@ -48,6 +48,8 @@ json_object *view_event(const struct eg_event_record *r)
     add_proc_fields(obj, &r->proc);
     add_endpoint_fields(obj, &r->conn);
     json_object_object_add(obj, "message", json_object_new_string(r->message));
+    json_object_object_add(obj, "message_ko",
+                           json_object_new_string(r->message_ko));
 
     if (r->has_judgement)
         view_add_judgement(obj, &r->judgement);

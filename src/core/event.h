@@ -16,10 +16,13 @@
 #define EG_LOG_WIDTH 80
 #define EG_LOG_CMDLINE_MAX 160 // 로그에 표시할 cmdline 최대 길이
 
-// "[일시][레벨][TAG] comm(pid) -> 원격 | 메시지" 한 줄, 설정 레벨 미만은 생략
+/**
+ * "[일시][레벨][TAG] comm(pid) -> 원격 | 메시지" 한 줄, 설정 레벨 미만은 생략
+ * msg_ko는 대시보드용 한국어 메시지 (화면, 로그에는 msg만 출력), 없으면 NULL
+ */
 void event_brief(enum eg_log_level level, const char *tag,
                  const struct eg_conn *c, const struct eg_proc_info *pi,
-                 const char *msg);
+                 const char *msg, const char *msg_ko);
 
 /**
  * 판정 출력
@@ -35,7 +38,7 @@ void event_judgement(const struct eg_conn *c, const struct eg_proc_info *pi,
 
 // "[일시][WARN][ACTION] comm(pid) -> 원격 | 메시지" 한 줄 (대응 결과, WARN)
 void event_action(const struct eg_conn *c, const struct eg_proc_info *pi,
-                  const char *fmt, ...) __attribute__((format(printf, 3, 4)));
+                  const char *msg, const char *msg_ko);
 
 /**
  * 이벤트 기록 없이 화면, 로그에만 출력 (침해 분석 보고서 등 보조 줄)
