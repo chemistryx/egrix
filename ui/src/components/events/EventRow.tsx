@@ -7,6 +7,7 @@ import { DetailRow } from "@/components/table/DetailRow";
 import { ExpandableRow } from "@/components/table/ExpandableRow";
 import { localized, useLang, useTranslation } from "@/i18n";
 import { eventTime } from "@/lib/format";
+import { categoryLabel } from "@/lib/incidents";
 import { useLive } from "@/stores/live";
 import type { Connection, EgrixEvent, IncidentSummary } from "@/types/api";
 
@@ -42,7 +43,9 @@ export function EventRow({
 }) {
   // 판정 이벤트는 판정 이유, 그 외(PENDING, ACTION, ERROR)는 메시지
   const lang = useLang((s) => s.lang);
-  const message = localized(lang, ev.reason, ev.reason_ko) || ev.message;
+  const t = useTranslation();
+  const message = localized(lang, ev.reason, ev.reason_ko) ||
+                  localized(lang, ev.message, ev.message_ko);
   const conn = useLive((s) => ev.tag === "REVIEW"
                               ? s.connections[ev.conn_id] : undefined);
   const incidentId = useLive((s) => incidentLink && ev.tag === "ACTION"
@@ -61,7 +64,7 @@ export function EventRow({
           <Tooltip text={ev.exe}><td className="proc">{ev.process}</td></Tooltip>
           <td className="mono muted">{ev.pid}</td>
           <td className="mono">{ev.remote}</td>
-          <td>{ev.category || "-"}</td>
+          <td>{categoryLabel(ev.category ?? "", t) || "-"}</td>
           <Tooltip text={message}>
             <td className="msg"><CodeText text={message} /></td>
           </Tooltip>

@@ -14,7 +14,7 @@ import { Chain } from "@/components/table/DetailRow";
 import { ApiError, api } from "@/lib/client";
 import { localized, useLang, useTranslation, type MessageKey } from "@/i18n";
 import { eventTime } from "@/lib/format";
-import { reportTitle } from "@/lib/incidents";
+import { categoryLabel, reportTitle } from "@/lib/incidents";
 import { useLive } from "@/stores/live";
 import type { Incident, IncidentProcess } from "@/types/api";
 import "./IncidentReport.scss";
@@ -218,7 +218,7 @@ function Judgement({ incident }: { incident: Incident }) {
       <Fields rows={[
         ["field.judgedBy", j.source],
         ["field.confidence", j.confidence.toFixed(2)],
-        ["field.category", <span className="mono">{j.category}</span>],
+        ["field.category", categoryLabel(j.category, t)],
       ]} />
     </section>
   );

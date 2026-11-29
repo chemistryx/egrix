@@ -13,7 +13,8 @@ export function DetailRow({ item, colSpan, actions }: {
 }) {
   const lang = useLang((s) => s.lang);
   const text = localized(lang, item.reason, item.reason_ko) ||
-               ("message" in item ? item.message : "");
+               ("message" in item
+                  ? localized(lang, item.message, item.message_ko) : "");
 
   // 연결 표에 칸이 있는 user, judge, confidence는 이벤트에서만 표시
   const isEvent = "tag" in item;

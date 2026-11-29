@@ -42,6 +42,7 @@ export interface EgrixEvent extends ProcFields, Partial<JudgementFields> {
   level: string;
   tag: EventTag;
   message: string;
+  message_ko?: string;
 }
 
 export type ConnectionChange =

@@ -5,6 +5,7 @@ import { DetailRow } from "@/components/table/DetailRow";
 import { ExpandableRow, toggleId } from "@/components/table/ExpandableRow";
 import { useTranslation } from "@/i18n";
 import { formatAge } from "@/lib/format";
+import { categoryLabel } from "@/lib/incidents";
 import type { Connection } from "@/types/api";
 import { ReviewActions } from "./ReviewActions";
 import "./ConnectionTable.scss";
@@ -83,7 +84,7 @@ function ConnCells({ conn, withUser, now }: {
       <td className="mono muted">{conn.pid}</td>
       {withUser && <td>{conn.user}</td>}
       <td className="mono">{conn.remote}</td>
-      <td>{conn.category || "-"}</td>
+      <td>{categoryLabel(conn.category, t) || "-"}</td>
       <td>{conn.verdict === "PENDING" ? "-" : conn.source}</td>
       <Confidence conn={conn} />
       <td className="muted right">{formatAge(age, t)}</td>

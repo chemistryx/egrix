@@ -178,7 +178,8 @@ function AttentionItem({ ev, awaiting }: {
 }) {
   const lang = useLang((s) => s.lang);
   const t = useTranslation();
-  const reason = localized(lang, ev.reason, ev.reason_ko) || ev.message;
+  const reason = localized(lang, ev.reason, ev.reason_ko) ||
+                 localized(lang, ev.message, ev.message_ko);
   return (
     <div className="attention-item">
       <Badge tag={ev.tag} />
